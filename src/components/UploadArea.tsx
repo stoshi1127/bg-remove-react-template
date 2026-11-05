@@ -16,6 +16,7 @@ const UploadArea: React.FC<UploadAreaProps> = ({
   onFileSelect,
   onFilesSelect,
   accept = "image/*",
+  description = "またはファイルを選択（JPG、PNG、WebP、HEIC／HEIF）",
   disabled = false,
   previewImage = null,
   multiple = false,
@@ -102,13 +103,15 @@ const UploadArea: React.FC<UploadAreaProps> = ({
             {isDragging ? `ここに画像を${multiple ? '複数' : ''}ドロップ` : '画像をドラッグ＆ドロップ'}
           </p>
           <p className="text-sm sm:text-base text-slate-500 mt-2 font-medium">
-            {isDragging ? '離すと追加されます' : 'またはファイルを選択 (JPG, PNG, WebP, HEIC等 / 最大25MB)'}
+            {isDragging ? '離すと追加されます' : description}
           </p>
         </div>
 
         <button
-          className="mt-2 sm:mt-4 bg-primary text-white px-6 sm:px-8 md:px-10 py-3 sm:py-3.5 md:py-4 rounded-full text-sm sm:text-base md:text-lg font-black hover:bg-blue-600 transition-all shadow-lg shadow-primary/20 pointer-events-none"
-          tabIndex={-1}
+          type="button"
+          disabled={disabled}
+          onClick={(event) => { event.stopPropagation(); fileInputRef.current?.click(); }}
+          className="mt-2 sm:mt-4 bg-primary text-white px-6 sm:px-8 md:px-10 py-3 sm:py-3.5 md:py-4 rounded-full text-sm sm:text-base md:text-lg font-black hover:bg-blue-600 transition-all shadow-lg shadow-primary/20"
         >
           ファイルを選択
         </button>

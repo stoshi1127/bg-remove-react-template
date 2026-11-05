@@ -51,7 +51,8 @@ type InFile = {
 
 import UploadArea from "./UploadArea";
 import PrimaryButton from "./PrimaryButton";
-import AdSlot, { StickyCtaSponsorBanner } from "./AdSlot";
+import AdSlot from "./AdSlot";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, FREE_TARGET_BYTES, FREE_MAX_MP, PRO_MAX_UPLOAD_BYTES, PRO_MAX_MP, PRO_MAX_SIDE, FREE_OUTPUT_MAX_SIDE, PRO_OUTPUT_MAX_SIDE } from "@/lib/image/clientLimits";
 import {
   normalizeDataUrlLongSide,
   resizeDataUrlLongSide,
@@ -119,16 +120,6 @@ const aspectRatios = [
   { key: 'fit-subject', label: '被写体にフィット' }
 ];
 
-// Freeの安全上限（Edge経由ルート互換）
-const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
-const MAX_UPLOAD_MB = 4;
-const FREE_TARGET_BYTES = Math.floor(3.5 * 1024 * 1024);
-const FREE_MAX_MP = Number(process.env.NEXT_PUBLIC_FREE_MAX_MP || '8');
-const PRO_MAX_UPLOAD_BYTES = (Number(process.env.NEXT_PUBLIC_PRO_MAX_UPLOAD_MB || '25')) * 1024 * 1024;
-const PRO_MAX_MP = Number(process.env.NEXT_PUBLIC_PRO_MAX_MP || '90');
-const PRO_MAX_SIDE = Number(process.env.NEXT_PUBLIC_PRO_MAX_SIDE_PX || '10000');
-const FREE_OUTPUT_MAX_SIDE = Number(process.env.NEXT_PUBLIC_FREE_OUTPUT_MAX_SIDE_PX || '3200');
-const PRO_OUTPUT_MAX_SIDE = Number(process.env.NEXT_PUBLIC_PRO_OUTPUT_MAX_SIDE_PX || '7000');
 const IS_LOCAL_DEVELOPMENT = process.env.NODE_ENV === 'development';
 const USE_DIRECT_UPLOAD = process.env.NEXT_PUBLIC_UPLOAD_DIRECT_ENABLED === 'true'
   || (process.env.NEXT_PUBLIC_UPLOAD_DIRECT_ENABLED !== 'false' && !IS_LOCAL_DEVELOPMENT);
@@ -2740,7 +2731,7 @@ export default function BgRemoverMulti({
         multiple={true}
         accept="image/*,.heic,.heif"
         label="クリックまたはドラッグ＆ドロップでファイルを選択"
-        description="背景を切り抜きたい画像 (JPG, PNG, HEIC等) を選択してください"
+        description={`JPG・PNG・WebP・HEIC／HEIF / 最大30枚。${isPro ? `Proは1枚${PRO_MAX_UPLOAD_BYTES / 1024 / 1024}MBまで` : `無料は送信時1枚${MAX_UPLOAD_MB}MBまで（超過時は圧縮を選択）`}`}
         shadow="shadow-2xl"
         disabled={busy}
       />
@@ -3854,7 +3845,7 @@ export default function BgRemoverMulti({
 
       {
         shouldShowResultAd && adPlacement === 'after_cta' && (
-          <div className="border-t border-gray-100 pt-4">
+          <div className="mt-12 border-t border-gray-200 pt-10 pb-32">
             <AdSlot
               slotId="bgremover_result"
               variant="A"
@@ -4027,7 +4018,7 @@ export default function BgRemoverMulti({
 
       {
         shouldShowResultAd && adPlacement === 'bottom' && (
-          <div className="border-t border-gray-100 pt-4">
+          <div className="mt-12 border-t border-gray-200 pt-10 pb-32">
             <AdSlot
               slotId="bgremover_result"
               variant="B"
@@ -4125,13 +4116,6 @@ export default function BgRemoverMulti({
             )}
             {!inputs.some(i => i.status === 'ready') && hasCompletedResults && (
               <>
-                {!isPro && (
-                  <StickyCtaSponsorBanner
-                    slotId="bgremover_sticky_download"
-                    variant="B"
-                    userPlan={adUserPlan}
-                  />
-                )}
                 <div className="pointer-events-auto w-full sm:w-auto bg-white/90 backdrop-blur-md p-3 sm:p-4 rounded-2xl shadow-xl border border-gray-200">
 
                   {(() => {
