@@ -10,6 +10,7 @@ type AdSlotProps = {
   variant: AdVariant;
   userPlan: AdUserPlan;
   minHeight?: number;
+  presentation?: 'card' | 'banner';
   href?: string;
   title?: string;
   description?: string;
@@ -100,6 +101,7 @@ export default function AdSlot({
   variant,
   userPlan,
   minHeight = 164,
+  presentation = 'card',
   href,
   title = 'スポンサーリンク',
   description = '関連サービスをご紹介しています。',
@@ -150,6 +152,20 @@ export default function AdSlot({
     []
   );
 
+  const sponsorBanner = (
+    <SponsorBanner
+      banner={DEFAULT_SPONSOR_BANNER}
+      slotId={slotId}
+      variant={variant}
+      userPlan={userPlan}
+      className={presentation === 'banner' ? 'text-center' : 'mt-4 text-center'}
+    />
+  );
+
+  if (presentation === 'banner') {
+    return <div ref={rootRef} style={{ minHeight }}>{isNearViewport ? sponsorBanner : null}</div>;
+  }
+
   const content = (
     <>
       <div className="mb-2 text-xs font-semibold tracking-wide text-gray-500">スポンサーリンク</div>
@@ -159,15 +175,7 @@ export default function AdSlot({
         <span className="mt-3 inline-flex rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white">
           {ctaLabel}
         </span>
-      ) : (
-        <SponsorBanner
-          banner={DEFAULT_SPONSOR_BANNER}
-          slotId={slotId}
-          variant={variant}
-          userPlan={userPlan}
-          className="mt-4 text-center"
-        />
-      )}
+      ) : sponsorBanner}
     </>
   );
 

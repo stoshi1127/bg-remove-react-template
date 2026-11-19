@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import CutoutRefinementEditor from '../CutoutRefinementEditor';
 
 describe('CutoutRefinementEditor', () => {
@@ -48,6 +49,30 @@ describe('CutoutRefinementEditor', () => {
     render(<CutoutRefinementEditor {...props} />);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(props.onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  test('retains the canvas and display settings when ad eligibility changes or the ad is dismissed', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<CutoutRefinementEditor {...props} />);
+    const canvas = screen.getByLabelText('切り抜き修正キャンバス');
+    expect(screen.queryByRole('region', { name: '広告' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '拡大' }));
+    fireEvent.click(screen.getByRole('button', { name: '元画像' }));
+    const onDismiss = jest.fn(() => rerender(<CutoutRefinementEditor {...props} />));
+    rerender(<CutoutRefinementEditor {...props} sponsor={{ userPlan: 'free', onDismiss }} />);
+
+    const close = screen.getByRole('button', { name: '広告を閉じる' });
+    close.focus();
+    await user.keyboard('{Enter}');
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(props.onCancel).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: '広告' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '切り抜き作業領域' })).toHaveFocus();
+    expect(screen.getByLabelText('切り抜き修正キャンバス')).toBe(canvas);
+    expect(screen.getByText(/^125%/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '✓ 元画像' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('applies a brush stroke as a PNG blob', async () => {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import AdSlot from './AdSlot';
 import { toCanvasSafeImageUrl } from '@/lib/client/canvasImage';
 
 export type RefinementTool = 'erase' | 'restore';
@@ -18,6 +19,10 @@ type CutoutRefinementEditorProps = {
   sourceImageUrl: string;
   transparentImageUrl: string;
   imageName: string;
+  sponsor?: {
+    userPlan: 'free' | 'guest';
+    onDismiss: () => void;
+  };
   onApply: (blob: Blob, toolUsed: 'erase' | 'restore' | 'both') => Promise<void> | void;
   onCancel: () => void;
   onFirstEdit?: (tool: RefinementTool) => void;
@@ -107,10 +112,12 @@ export default function CutoutRefinementEditor({
   sourceImageUrl,
   transparentImageUrl,
   imageName,
+  sponsor,
   onApply,
   onCancel,
   onFirstEdit,
 }: CutoutRefinementEditorProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const sourcePreviewRef = useRef<HTMLCanvasElement | null>(null);
@@ -140,6 +147,16 @@ export default function CutoutRefinementEditor({
   const [viewportSize, setViewportSize] = useState({ width: 1, height: 1 });
   const [brushCursor, setBrushCursor] = useState({ x: 0, y: 0, visible: false });
   const [hasFinePointer, setHasFinePointer] = useState(false);
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    titleRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, []);
 
   const fitScale = useMemo(() => Math.min(
     1,
@@ -491,10 +508,10 @@ export default function CutoutRefinementEditor({
 
   return createPortal(
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-slate-950/70 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="refinement-title">
-      <div className="flex h-[100dvh] max-h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:h-[92dvh] sm:max-h-[900px] sm:rounded-2xl">
-        <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
+      <div className="flex h-[100dvh] max-h-[100dvh] w-full max-w-6xl flex-col overflow-x-hidden overflow-y-auto bg-white shadow-2xl sm:h-[92dvh] sm:max-h-[900px] sm:rounded-2xl">
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
           <div className="min-w-0">
-            <h2 id="refinement-title" className="text-base font-black text-slate-900 sm:text-lg">切り抜きを修正</h2>
+            <h2 ref={titleRef} id="refinement-title" tabIndex={-1} className="text-base font-black text-slate-900 sm:text-lg">切り抜きを修正</h2>
             <p className="truncate text-xs text-slate-500">{imageName}・{imageSize.width}×{imageSize.height}px</p>
           </div>
           <div className="flex items-center gap-1">
@@ -508,10 +525,31 @@ export default function CutoutRefinementEditor({
           </div>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {sponsor && (
+          <section aria-label="広告" className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 pb-4 pt-2 sm:px-6">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-600">広告</span>
+              <button
+                type="button"
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
+                onClick={() => {
+                  viewportRef.current?.focus({ preventScroll: true });
+                  sponsor.onDismiss();
+                }}
+              >
+                広告を閉じる
+              </button>
+            </div>
+            <AdSlot slotId="bgremover_refinement_editor" variant="A" userPlan={sponsor.userPlan} presentation="banner" minHeight={60} />
+          </section>
+        )}
+        <div className={`flex flex-1 flex-col lg:flex-row ${sponsor ? 'min-h-56 lg:min-h-40' : 'min-h-0'}`}>
           <div
             ref={viewportRef}
-            className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:20px_20px] bg-[position:0_0,0_10px,10px_-10px,-10px_0px]"
+            tabIndex={-1}
+            role="region"
+            aria-label="切り抜き作業領域"
+            className="relative min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:20px_20px] bg-[position:0_0,0_10px,10px_-10px,-10px_0px]"
           >
             <div
               className="grid place-items-center p-3 sm:p-4"
@@ -559,7 +597,7 @@ export default function CutoutRefinementEditor({
             </div>
           </div>
 
-          <aside className="w-full shrink-0 overflow-y-auto border-t border-slate-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:w-80 lg:space-y-5 lg:border-l lg:border-t-0 lg:p-5">
+          <aside className="max-h-[45dvh] w-full shrink-0 overflow-y-auto border-t border-slate-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:max-h-none lg:w-80 lg:space-y-5 lg:border-l lg:border-t-0 lg:p-5">
             <div>
               <p className="mb-2 hidden text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">ツール</p>
               <div className="grid grid-cols-3 gap-2">

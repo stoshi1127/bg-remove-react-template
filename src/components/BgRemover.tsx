@@ -277,12 +277,14 @@ async function padImageToRatio(blob: Blob, ratio: string): Promise<Blob> {
 type BgRemoverMultiProps = {
   isPro?: boolean;
   adUserPlan?: AdUserPlan;
+  editorAdPlan?: Exclude<AdUserPlan, 'pro'>;
   billingEnabled?: boolean;
 };
 
 export default function BgRemoverMulti({
   isPro = false,
   adUserPlan = 'guest',
+  editorAdPlan,
   billingEnabled = true,
 }: BgRemoverMultiProps) {
 
@@ -334,6 +336,7 @@ export default function BgRemoverMulti({
   const [pendingEnhance, setPendingEnhance] = useState<{ fileId: string; target: EnhanceTarget } | null>(null);
   const [pendingBatchTarget, setPendingBatchTarget] = useState<EnhanceTarget | null>(null);
   const [refinementFileId, setRefinementFileId] = useState<string | null>(null);
+  const [editorAdDismissed, setEditorAdDismissed] = useState(false);
   const proOfferImpressionTrackedRef = useRef(false);
   const sectionModeRef = useRef<HTMLDivElement>(null);
   const sectionAiPromptRef = useRef<HTMLDivElement>(null);
@@ -2643,6 +2646,9 @@ export default function BgRemoverMulti({
           sourceImageUrl={refinementInput.processedSourceUrl || refinementInput.previewUrl!}
           transparentImageUrl={refinementInput.refinedTransparentOutputUrl || refinementInput.transparentOutputUrl}
           imageName={refinementInput.name}
+          sponsor={editorAdPlan && !editorAdDismissed
+            ? { userPlan: editorAdPlan, onDismiss: () => setEditorAdDismissed(true) }
+            : undefined}
           onFirstEdit={(usedTool: RefinementTool) => {
             trackAnalyticsEvent('refinement_editor_started', {
               user_plan: adUserPlan,

@@ -169,6 +169,11 @@ export default async function Home() {
   const isLoggedIn = !!user;
   const isPro = !!user?.isPro;
   const adUserPlan: 'pro' | 'free' | 'guest' = !user ? 'guest' : user.isPro ? 'pro' : 'free';
+  const editorAdPlan = process.env.EDITOR_A8_AD_ENABLED === 'true'
+    && process.env.NEXT_PUBLIC_ADS_ENABLED !== 'false'
+    && adUserPlan !== 'pro'
+    ? adUserPlan
+    : undefined;
 
   const structuredData = {
     '@context': 'https://schema.org',
@@ -268,7 +273,7 @@ export default async function Home() {
 
           <div id="upload-tool" className="animate-fade-in-up mb-8 sm:mb-10 md:mb-12 scroll-mt-28" style={{ animationDelay: '0.1s' }}>
             <div className="bg-white border-2 border-blue-200 rounded-xl sm:rounded-2xl py-2 sm:py-3 shadow-lg">
-              <BgRemoverMulti isPro={isPro} adUserPlan={adUserPlan} billingEnabled={billingEnabled} />
+              <BgRemoverMulti isPro={isPro} adUserPlan={adUserPlan} editorAdPlan={editorAdPlan} billingEnabled={billingEnabled} />
             </div>
           </div>
 
