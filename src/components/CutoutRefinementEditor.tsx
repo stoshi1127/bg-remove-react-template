@@ -119,6 +119,7 @@ export default function CutoutRefinementEditor({
   presentation = 'modal',
   applyLabel = '修正を適用',
 }: CutoutRefinementEditorProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const sourcePreviewRef = useRef<HTMLCanvasElement | null>(null);
@@ -150,6 +151,17 @@ export default function CutoutRefinementEditor({
   const [hasFinePointer, setHasFinePointer] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+
+  useEffect(() => {
+    if (presentation !== 'modal') return;
+    const opener = document.activeElement;
+    titleRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [presentation]);
 
   const fitScale = useMemo(() => Math.min(
     1,
@@ -523,11 +535,11 @@ export default function CutoutRefinementEditor({
       aria-labelledby="refinement-title"
     >
       <div className={presentation === 'modal'
-        ? 'flex h-[100dvh] max-h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:h-[92dvh] sm:max-h-[900px] sm:rounded-2xl'
+        ? 'flex h-[100dvh] max-h-[100dvh] w-full max-w-6xl flex-col overflow-x-hidden overflow-y-auto bg-white shadow-2xl sm:h-[92dvh] sm:max-h-[900px] sm:rounded-2xl'
         : 'flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white'}>
-        <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
           <div className="min-w-0">
-            <h2 id="refinement-title" className="text-base font-black text-slate-900 sm:text-lg">切り抜きを修正</h2>
+            <h2 ref={titleRef} id="refinement-title" tabIndex={-1} className="text-base font-black text-slate-900 sm:text-lg">切り抜きを修正</h2>
             <p className="truncate text-xs text-slate-500">{imageName}・{imageSize.width}×{imageSize.height}px</p>
           </div>
           <div className="flex items-center gap-1">
@@ -543,10 +555,10 @@ export default function CutoutRefinementEditor({
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className={`relative flex min-w-0 flex-1 flex-col ${presentation === 'modal' ? 'min-h-[40dvh] lg:min-h-0' : 'min-h-0'}`}>
           <div
             ref={viewportRef}
-            className={`relative flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable_both-edges] bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:20px_20px] bg-[position:0_0,0_10px,10px_-10px,-10px_0px] ${presentation === 'modal' ? 'min-h-[40dvh] lg:min-h-0' : 'min-h-0'}`}
+            className="relative min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable_both-edges] bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:20px_20px] bg-[position:0_0,0_10px,10px_-10px,-10px_0px]"
           >
             <div
               className="grid place-items-center p-3 sm:p-4"
@@ -615,7 +627,7 @@ export default function CutoutRefinementEditor({
           {presentation === 'inline' && (loading || error) && <div className="pointer-events-none absolute bottom-12 left-2 z-10 max-w-xs rounded-lg bg-white/95 p-2 text-sm shadow-lg" role={error ? 'alert' : 'status'}>{error ?? '編集画面を準備しています…'}</div>}
           </div>
 
-          {presentation === 'modal' && <aside className="w-full shrink-0 overflow-y-auto border-t border-slate-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:w-80 lg:space-y-5 lg:border-l lg:border-t-0 lg:p-5">
+          {presentation === 'modal' && <aside className="max-h-[45dvh] w-full shrink-0 overflow-y-auto border-t border-slate-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:max-h-none lg:w-80 lg:space-y-5 lg:border-l lg:border-t-0 lg:p-5">
             <div>
               <p className="mb-2 hidden text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">ツール</p>
               <div className="grid grid-cols-3 gap-2">

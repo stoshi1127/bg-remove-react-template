@@ -222,7 +222,6 @@ export default function BgRemoverMulti({
   );
   const [reprocessingFileId, setReprocessingFileId] = useState<string | null>(null);
   const [refinementFileId, setRefinementFileId] = useState<string | null>(null);
-  const [, setRefinementAccess] = useState<RefinementAccess | null>(null);
   const [refinementTrialUsed, setRefinementTrialUsed] = useState(false);
   const [capacitySelectionItems, setCapacitySelectionItems] = useState<WorkspaceSaveItem[]>([]);
   const [capacitySelectedIds, setCapacitySelectedIds] = useState<Set<string>>(() => new Set());
@@ -1765,7 +1764,6 @@ export default function BgRemoverMulti({
         tool_used: toolUsed,
       });
       setRefinementFileId(null);
-      setRefinementAccess(null);
       setMsg('切り抜きの修正を適用しました。');
     } catch (error) {
       const message = error instanceof Error ? error.message : '切り抜きの修正に失敗しました。';
@@ -1774,14 +1772,13 @@ export default function BgRemoverMulti({
     }
   };
 
-  const openRefinementEditor = useCallback((input: InFile, access: RefinementAccess) => {
+  const openRefinementEditor = useCallback((input: InFile, access?: RefinementAccess) => {
     trackAnalyticsEvent('refinement_editor_view', {
       user_plan: adUserPlan,
       processing_mode: input.lastProcessingMode ?? selectedProcessingMode,
       placement: 'result_card',
       access_type: access,
     });
-    setRefinementAccess(access);
     setRefinementFileId(input.id);
   }, [adUserPlan, selectedProcessingMode]);
 
@@ -2136,7 +2133,6 @@ export default function BgRemoverMulti({
               processing_mode: refinementInput.lastProcessingMode ?? selectedProcessingMode,
             });
             setRefinementFileId(null);
-            setRefinementAccess(null);
           }}
         />
       )}
@@ -2791,6 +2787,16 @@ export default function BgRemoverMulti({
                                 }}
                               >
                                   保存
+                              </PrimaryButton>
+                            )}
+                            {input.refinementAvailable && input.transparentOutputUrl && (input.processedSourceUrl || input.previewUrl) && (
+                              <PrimaryButton
+                                variant="outline"
+                                size="sm"
+                                className="w-full sm:w-auto flex-1 sm:flex-none bg-white text-blue-700 hover:bg-blue-50 border-blue-300"
+                                onClick={() => openRefinementEditor(input)}
+                              >
+                                {input.hasRefinement ? '切り抜きを再修正' : '切り抜きを修正'}
                               </PrimaryButton>
                             )}
                             {/* イージートリミングで編集ボタン - Linkを使用 */}

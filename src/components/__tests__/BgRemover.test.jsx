@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { upload } from '@vercel/blob/client';
 import BgRemover from '../BgRemover';
 
 jest.mock('@vercel/blob/client', () => ({ upload: jest.fn() }));
@@ -49,5 +50,62 @@ test('keeps the selected image when viewing Pro limits and hides the fixed actio
     dialogPrototype.close = originalClose;
     window.createImageBitmap = originalCreateImageBitmap;
     info.mockRestore();
+  }
+});
+
+test('opens the individual refinement modal from a finished result', async () => {
+  const { Image, createImageBitmap, fetch, scrollTo } = window;
+  const canvasContext = HTMLCanvasElement.prototype.getContext;
+  const context = canvasContext.getMockImplementation();
+  jest.useFakeTimers();
+
+  window.Image = class {
+    width = 2;
+    height = 2;
+    naturalWidth = 2;
+    naturalHeight = 2;
+    set src(_) {
+      queueMicrotask(() => this.onload?.());
+    }
+  };
+  window.createImageBitmap = jest.fn(async () => ({ width: 2, height: 2, close: jest.fn() }));
+  window.scrollTo = jest.fn();
+  window.fetch = jest.fn(async () => ({
+    ok: true,
+    headers: new Headers({ 'Content-Type': 'application/json' }),
+    json: async () => ({ outputUrl: 'blob:transparent', contentType: 'image/png', processingMode: 'standard' }),
+  }));
+  upload.mockResolvedValue({ url: 'https://example.test/source.png' });
+  canvasContext.mockImplementation(() => ({
+    ...context(),
+    clearRect: jest.fn(),
+    getImageData: () => ({ data: new Uint8ClampedArray(16) }),
+  }));
+
+  try {
+    const { container } = render(<BgRemover />);
+    const file = new File(['image'], 'selected.png', { type: 'image/png' });
+    fireEvent.change(container.querySelector('input[type="file"][multiple]'), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: /\b1:1$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /背景を透過する/ }));
+
+    const edit = await screen.findByRole('button', { name: '切り抜きを修正' });
+    edit.focus();
+    fireEvent.click(edit);
+
+    const dialog = screen.getByRole('dialog', { name: '切り抜きを修正' });
+    expect(within(dialog).getByRole('button', { name: '透過' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: '復元' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: '修正を適用' })).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }));
+    expect(screen.queryByRole('dialog', { name: '切り抜きを修正' })).not.toBeInTheDocument();
+    expect(edit).toHaveFocus();
+  } finally {
+    cleanup();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    canvasContext.mockImplementation(context);
+    Object.assign(window, { Image, createImageBitmap, fetch, scrollTo });
+    upload.mockReset();
   }
 });
