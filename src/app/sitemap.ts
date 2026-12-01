@@ -6,7 +6,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: `${siteUrl}/`,
-      lastModified: new Date('2026-09-16'),
+      lastModified: new Date('2026-11-05'),
       changeFrequency: 'weekly',
       priority: 1,
     },
@@ -29,14 +29,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     },
     {
-      url: `${siteUrl}/legal/tokushoho`,
-      lastModified: new Date('2026-03-25'),
-      changeFrequency: 'monthly',
-      priority: 0.7,
-    },
-    {
       url: `${siteUrl}/privacy-policy`,
-      lastModified: new Date('2026-03-25'),
+      lastModified: new Date('2026-11-05'),
       changeFrequency: 'monthly',
       priority: 0.8,
     },

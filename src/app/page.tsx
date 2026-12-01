@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import BgRemoverMulti from '../components/BgRemover';
 import BrandIcon from '../components/BrandIcon';
 import ComparisonShowcase from '../components/ComparisonShowcase';
+import ServiceGuide from '../components/ServiceGuide';
 import GuideCard from '../components/GuideCard';
 import ProCtaSection from '../components/ProCtaSection';
 import TrackedLink from '../components/TrackedLink';
@@ -10,20 +11,6 @@ import { isBillingEnabled } from '@/lib/billing/config';
 
 const siteName = 'イージーカット';
 const heroTrustPoints = ['登録不要', 'ブラウザ完結', 'JPG・PNG・HEIC対応', '一括処理', '商用利用可'];
-const browserStrengths = [
-  {
-    title: 'インストール不要ですぐ使える',
-    description: '画像をアップロードするだけで背景透過を開始できます。PCでもスマホでもブラウザだけで完結します。',
-  },
-  {
-    title: 'HEICを含む主要形式に対応',
-    description: 'iPhoneのHEIC/HEIF、JPG、PNGをそのまま読み込み、事前変換なしで背景削除を進められます。',
-  },
-  {
-    title: '無料でも実務の下準備に使いやすい',
-    description: '登録不要で背景透過とZIP保存まで使えます。まず無料で試し、業務用途だけ Pro に切り替えられます。',
-  },
-];
 const batchUseCases = [
   {
     title: 'EC・商品画像の整形',
@@ -42,22 +29,22 @@ const comparisonExamples = [
   {
     title: '背景透過の仕上がり例',
     description:
-      '被写体を切り抜いた状態の比較です。EC商品画像やサムネイル素材の下準備をイメージしやすくしています。',
+      '街中で撮影した人物の背景を透過した例です。髪や肩の輪郭と、元の背景が取り除かれた部分を比較できます。',
     beforeSrc: '/examples/bg-removal-before.png',
     afterSrc: '/examples/bg-removal-after.png',
-    beforeAlt: '撮影背景が残った商品画像のサンプル',
-    afterAlt: '背景透過後に被写体だけを残した商品画像のサンプル',
+    beforeAlt: '街中を背景に撮影した人物写真',
+    afterAlt: '街中の背景を透過し人物を残した処理結果',
     beforeLabel: '元画像',
     afterLabel: '背景透過後',
   },
   {
     title: '背景合成の仕上がり例',
     description:
-      '被写体の背景を販売ページやバナー向けの背景に合成したイメージです。',
+      '海辺で撮影したバッグの背景を、ProのAI機能で室内風に生成・合成した例です。背景とともに影やバッグの細部にも変化があるため、商品写真では模様や形状を確認してください。',
     beforeSrc: '/examples/bg-composite-before.jpg',
     afterSrc: '/examples/bg-composite-after.png',
-    beforeAlt: '透明背景上に切り抜き素材を置いたサンプル',
-    afterAlt: '切り抜き素材に新しい背景を合成したサンプル',
+    beforeAlt: '海辺で撮影したバッグの元写真',
+    afterAlt: '室内風の背景をAI生成・合成したバッグの処理結果',
     beforeLabel: '元画像',
     afterLabel: '背景合成後',
     isPro: true,
@@ -82,7 +69,7 @@ const faqItems = [
   },
   {
     question: '無料プランでも大きな画像を処理できますか？',
-    answer: 'はい。無料プランでも大きな画像は自動で軽くして処理できます。より高画質で出力したい場合や大きな画像をそのまま扱いたい場合は Pro が向いています。',
+    answer: 'はい。無料プランでも大きな画像は自動で軽くして処理できます。高精度で切り抜きたい場合や大きな画像をそのまま扱いたい場合は Pro が向いています。',
   },
   {
     question: '背景透過だけでなく、色や背景を変えられますか？',
@@ -172,7 +159,6 @@ export async function generateMetadata(): Promise<Metadata> {
     other: {
       'theme-color': '#ffffff',
       'msapplication-TileColor': '#2b5797',
-      'msapplication-config': '/browserconfig.xml',
     },
   };
 }
@@ -196,7 +182,7 @@ export default async function Home() {
     browserRequirements: 'Chrome, Firefox, Safari, Edge対応',
     softwareVersion: '1.0',
     dateCreated: '2025-01-01',
-    dateModified: '2026-09-16',
+    dateModified: '2026-11-05',
     inLanguage: 'ja',
     offers: {
       '@type': 'Offer',
@@ -214,7 +200,7 @@ export default async function Home() {
       'ブラウザ完結・登録不要',
       '背景色変更とテンプレート背景',
       '商用利用対応',
-      '高画質なProオプション',
+      'Proの高精度背景透過',
     ],
     screenshot: 'https://bg.quicktools.jp/ogp-main.jpg',
     creator: {
@@ -253,7 +239,7 @@ export default async function Home() {
         <div className="container mx-auto max-w-5xl text-center">
           <div className="animate-fade-in-up mb-8 sm:mb-10 md:mb-12">
             <p className="text-xs sm:text-sm font-semibold tracking-[0.24em] text-blue-700 uppercase mb-4">
-              背景透過サイト / 背景削除 / 画像透過
+              画像の背景を切り抜くオンラインツール
             </p>
             <h1 className="text-3xl sm:text-4xl md:text-6xl font-black tracking-tight text-slate-900 mb-3 sm:mb-4">
               背景透過を素早く簡単に
@@ -286,13 +272,15 @@ export default async function Home() {
             </div>
           </div>
 
+          <ServiceGuide />
+
           <ProCtaSection isLoggedIn={isLoggedIn} isPro={isPro} billingEnabled={billingEnabled} />
 
           <ComparisonShowcase examples={comparisonExamples} />
         </div>
       </section>
 
-      <main className="bg-white">
+      <div className="bg-white">
         <section className="bg-white py-14 sm:py-16 md:py-20 px-4">
           <div className="container mx-auto max-w-6xl">
             <div className="text-center mb-10 sm:mb-12 md:mb-16">
@@ -436,26 +424,6 @@ export default async function Home() {
               <div className="bg-white p-5 sm:p-6 rounded-xl shadow-soft hover-lift border-2 border-amber-100/50 relative overflow-hidden">
                 <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-100/50 to-transparent w-32 h-32 transform rotate-45 translate-x-16 -translate-y-16"></div>
                 <div className="flex items-start relative z-10">
-                  <div className="bg-indigo-100 p-3 rounded-xl mr-4 flex-shrink-0 flex items-center justify-center">
-                    <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="AI背景生成アイコン">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2 flex items-center">
-                      AIで背景を生成・合成
-                      <span className="ml-2 text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-400 text-white px-2 py-0.5 rounded-full shadow-sm">PRO</span>
-                    </h3>
-                    <p className="text-gray-600">
-                      テキストで指示するだけで、被写体の影や照明に合わせた自然な背景をAIが自動生成します。
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white p-5 sm:p-6 rounded-xl shadow-soft hover-lift border-2 border-amber-100/50 relative overflow-hidden">
-                <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-100/50 to-transparent w-32 h-32 transform rotate-45 translate-x-16 -translate-y-16"></div>
-                <div className="flex items-start relative z-10">
                   <div className="bg-amber-100 p-3 rounded-xl mr-4 flex-shrink-0 flex items-center justify-center">
                     <svg className="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="Proプランアイコン">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
@@ -463,34 +431,15 @@ export default async function Home() {
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-2 flex items-center">
-                      高画質出力・利用制限なし
+                      高精度モード
                       <span className="ml-2 text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-400 text-white px-2 py-0.5 rounded-full shadow-sm">PRO</span>
                     </h3>
                     <p className="text-gray-600">
-                      大きなサイズの画像も画質を落とさずに処理でき、広告なしで快適に作業できます。
+                      無料より大きな画像を扱え、高精度モードを選べます。
                     </p>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="py-12 sm:py-14 md:py-16 px-4">
-          <div className="container mx-auto max-w-5xl">
-            <div className="text-center mb-12">
-              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4">ブラウザで使える無料ツールとしての強み</h2>
-              <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto">
-                インストール不要で、個人利用から業務の下準備まで対応できる<br/>使い勝手を重視しています。
-              </p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {browserStrengths.map((item) => (
-                <div key={item.title} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-soft">
-                  <h3 className="text-lg font-semibold text-slate-900 mb-3">{item.title}</h3>
-                  <p className="text-sm sm:text-base text-slate-600 leading-relaxed">{item.description}</p>
-                </div>
-              ))}
             </div>
           </div>
         </section>
@@ -520,7 +469,7 @@ export default async function Home() {
             <div className="text-center mb-12">
               <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4">よくある質問</h2>
               <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto">
-                検索されやすい疑問を中心に、背景透過サイトとしての使い方をまとめています。
+                画像の準備や保存、無料プランで使える機能についてご案内します。
               </p>
             </div>
             <div className="space-y-6">
@@ -574,7 +523,7 @@ export default async function Home() {
             ご不明な点がありましたら、<a href="/privacy-policy" className="text-blue-600 hover:text-blue-700 font-medium">プライバシーポリシー</a>をご確認ください。
           </p>
         </div>
-      </main>
+      </div>
     </>
   );
 }

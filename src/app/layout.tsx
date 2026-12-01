@@ -40,6 +40,7 @@ export default function RootLayout({
   return (
     <html lang="ja" className="scroll-smooth">
       <head>
+        <meta name="google-adsense-account" content="ca-pub-9673517836231678" />
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
       </head>
       <Script
@@ -74,7 +75,7 @@ export default function RootLayout({
             "name": "QuickTools",
             "url": "https://bg.quicktools.jp",
             "logo": "https://bg.quicktools.jp/icon.svg",
-            "description": "無料AI画像編集ツール。背景透過・HEIC変換・画像トリミングがすべて無料でご利用いただけます。",
+            "description": "背景透過・HEIC変換・画像トリミングの基本機能を無料で使える画像編集ツール。一部の高精度処理・AI機能はProで提供しています。",
             "sameAs": [],
             "contactPoint": {
               "@type": "ContactPoint",
@@ -113,7 +114,7 @@ export default function RootLayout({
                   </span>
                 </div>
                 <p className="text-gray-300 leading-relaxed max-w-md">
-                  無料AI画像編集ツール。背景透過・HEIC変換・画像トリミングがすべて無料でご利用いただけます。
+                  背景透過・HEIC変換・画像トリミングの基本機能を無料で使える画像編集ツール。一部の高精度処理・AI機能はProで提供しています。
                 </p>
               </div>
 
@@ -142,11 +143,14 @@ export default function RootLayout({
                     利用規約
                   </Link>
                   <Link href="/legal/tokushoho" className="block text-gray-300 hover:text-white transition-colors duration-200">
-                    特定商取引法に基づく表記
+                    運営者情報・特定商取引法に基づく表記
                   </Link>
                   <Link href="/privacy-policy" className="block text-gray-300 hover:text-white transition-colors duration-200">
                     プライバシーポリシー
                   </Link>
+                  <a href="mailto:support@quicktools.jp" className="block text-gray-300 hover:text-white transition-colors duration-200">
+                    お問い合わせ
+                  </a>
                   <Link href="/login" className="block text-gray-300 hover:text-white transition-colors duration-200">
                     ログイン
                   </Link>

@@ -40,15 +40,6 @@ const DEFAULT_SPONSOR_BANNER = {
   alt: '画像作業に役立つおすすめサービス',
 } as const satisfies SponsorBannerConfig;
 
-const STICKY_CTA_BANNER = {
-  href: 'https://px.a8.net/svt/ejp?a8mat=45BYEN+3KN6I+2PEO+O1P4H',
-  imageSrc: '/api/affiliate-assets/sticky-banner',
-  trackingSrc: '/api/affiliate-assets/sticky-pixel',
-  width: 234,
-  height: 60,
-  alt: '画像作業に役立つおすすめサービス',
-} as const;
-
 function sendAdEvent(name: string, params: Record<string, unknown>) {
   if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;
   window.gtag('event', name, params);
@@ -101,26 +92,6 @@ function SponsorBanner({
         className="pointer-events-none absolute h-px w-px opacity-0"
       />
     </div>
-  );
-}
-
-export function StickyCtaSponsorBanner({
-  slotId,
-  variant,
-  userPlan,
-}: {
-  slotId: string;
-  variant: AdVariant;
-  userPlan: AdUserPlan;
-}) {
-  return (
-    <SponsorBanner
-      banner={STICKY_CTA_BANNER}
-      slotId={slotId}
-      variant={variant}
-      userPlan={userPlan}
-      className="pointer-events-auto mb-2 flex justify-center sm:justify-end"
-    />
   );
 }
 
@@ -208,7 +179,7 @@ export default function AdSlot({
             <a
               href={href}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="nofollow sponsored noopener noreferrer"
               className={cardClassName}
               onClick={() => {
                 sendAdEvent('sponsor_click', {

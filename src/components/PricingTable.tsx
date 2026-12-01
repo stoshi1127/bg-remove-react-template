@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { MAX_UPLOAD_MB, FREE_MAX_MP, PRO_MAX_UPLOAD_BYTES, PRO_MAX_MP } from '@/lib/image/clientLimits';
 import { trackAnalyticsEvent } from '@/lib/analytics/events';
 
 type PricingTableVariant = 'compact' | 'full';
 
 type PricingTableProps = {
   variant?: PricingTableVariant;
-  source: 'top_cta' | 'modal' | 'account';
+  source: 'top_cta' | 'account';
   className?: string;
   renderProCta?: () => React.ReactNode;
   currentPlan?: 'guest' | 'free' | 'pro';
@@ -17,10 +18,8 @@ type PricingTableProps = {
 const FEATURES = [
   { label: '広告表示', free: 'あり', pro: 'なし' },
   { label: '透過精度', free: '標準', pro: '高精度モデル使用可能' },
-  { label: '写真の処理', free: '最大 4MB', pro: '最大 25MB (超高解像度)' },
-  { label: '背景合成', free: 'テンプレート・単色', pro: 'AI生成・自然な合成' },
-  { label: '高解像度化', free: '利用不可', pro: '1K / 2K / 4K対応' },
-  { label: 'プレミアムAI', free: '利用不可', pro: '月30回まで利用可能' },
+  { label: '送信する画像', free: `${MAX_UPLOAD_MB}MB / ${FREE_MAX_MP}MPまで（超過時は圧縮）`, pro: `${PRO_MAX_UPLOAD_BYTES / 1024 / 1024}MB / ${PRO_MAX_MP}MPまで` },
+  { label: '背景合成', free: 'テンプレート・単色', pro: 'テンプレート・単色・任意画像' },
 ];
 
 export default function PricingTable({
@@ -124,15 +123,6 @@ export default function PricingTable({
               </span>
               <div className="flex flex-col items-end">
                 <span className="font-bold text-gray-800 text-sm md:text-base">{feature.pro}</span>
-                {feature.label === 'プレミアムAI' && (
-                  <a
-                    href="#premium-features"
-                    className="text-[10px] text-pro-orange hover:underline mt-0.5 opacity-80"
-                    onClick={() => { }}
-                  >
-                    プレミアムAIとは？
-                  </a>
-                )}
               </div>
             </div>
           ))}

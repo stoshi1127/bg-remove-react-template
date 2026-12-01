@@ -14,7 +14,7 @@ type JsonBody = {
   processingMode?: string;
 };
 
-type ProcessingMode = 'standard' | 'pro_high_precision' | 'ai_generate';
+type ProcessingMode = 'standard' | 'pro_high_precision';
 
 function asString(v: unknown): string | null {
   return typeof v === 'string' && v.length > 0 ? v : null;

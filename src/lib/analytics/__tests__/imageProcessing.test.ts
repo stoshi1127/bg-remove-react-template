@@ -6,10 +6,8 @@ import {
 
 describe('image processing analytics', () => {
   test.each([
-    [{ backgroundMode: 'normal', hasSelectedTemplate: false, blendEnabled: false }, 'background_remove'],
-    [{ backgroundMode: 'normal', hasSelectedTemplate: true, blendEnabled: false }, 'background_composite'],
-    [{ backgroundMode: 'normal', hasSelectedTemplate: true, blendEnabled: true }, 'background_blend'],
-    [{ backgroundMode: 'ai_generate', hasSelectedTemplate: false, blendEnabled: false }, 'ai_background'],
+    [false, 'background_remove'],
+    [true, 'background_composite'],
   ] as const)('classifies the processing type', (input, expected) => {
     expect(getProcessingType(input)).toBe(expected);
   });

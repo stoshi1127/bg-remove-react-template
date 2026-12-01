@@ -9,7 +9,6 @@ import { isBillingEnabled } from '@/lib/billing/config';
 import LogoutButton from './ui/LogoutButton';
 import BillingButtons from './ui/BillingButtons';
 import BillingTracking from '@/components/BillingTracking';
-import AccountPremiumUsage from './ui/AccountPremiumUsage';
 
 export const metadata: Metadata = {
   title: 'アカウント | QuickTools',
@@ -95,12 +94,6 @@ export default async function AccountPage() {
               {subscription?.currentPeriodEnd
                 ? ` 現在の利用期間終了までは引き続き利用でき、終了予定日は ${formatJstDate(subscription.currentPeriodEnd)} です。`
                 : ' 現在の利用期間終了までは引き続き利用できます。終了予定日の反映に少し時間がかかる場合があります。'}
-            </div>
-          )}
-
-          {user.isPro && (
-            <div className="mt-4">
-              <AccountPremiumUsage isPro={user.isPro} />
             </div>
           )}
 
