@@ -164,7 +164,7 @@ export default function GuestProPurchase({
                 <h2 className="text-lg font-bold text-gray-900">Proを購入する</h2>
                 <p className="text-3xl font-semibold text-amber-700 my-1">月額780円</p>
                 <p className="text-sm text-gray-600 text-center">
-                  広告なし・高精度・大きな画像・プレミアムAIが使えます。Google認証またはメールアドレスで購入に進めます。
+                  広告なしで、高精度の背景透過や大きな画像の処理ができます。Google認証またはメールアドレスで購入に進めます。
                 </p>
               </div>
 

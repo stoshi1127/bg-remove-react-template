@@ -26,7 +26,7 @@ export default function ServiceGuide() {
         </div>
         <div>
           <dt className="font-semibold">Pro（月額780円）</dt>
-          <dd>1枚{PRO_MAX_UPLOAD_BYTES / 1024 / 1024}MB・{PRO_MAX_MP}MP・各辺{PRO_MAX_SIDE.toLocaleString('ja-JP')}pxまでの画像を扱えます。通常の保存画像は長辺最大{PRO_OUTPUT_MAX_SIDE.toLocaleString('ja-JP')}pxです。高精度切り抜き、任意の背景画像、高解像度化などを利用でき、プレミアムAI機能（背景生成・自然な合成・高解像度化）は合計月30回までです。詳しくは<Link href="/#pro" className="text-blue-700 underline">料金・プラン</Link>をご覧ください。</dd>
+          <dd>1枚{PRO_MAX_UPLOAD_BYTES / 1024 / 1024}MB・{PRO_MAX_MP}MP・各辺{PRO_MAX_SIDE.toLocaleString('ja-JP')}pxまでの画像を扱えます。通常の保存画像は長辺最大{PRO_OUTPUT_MAX_SIDE.toLocaleString('ja-JP')}pxです。高精度の切り抜きや、任意の画像を使った背景合成を利用できます。詳しくは<Link href="/#pro" className="text-blue-700 underline">料金・プラン</Link>をご覧ください。</dd>
         </div>
       </dl>
       <h3 className="mt-7 text-lg font-semibold text-slate-900">画像はどこで処理されますか？</h3>

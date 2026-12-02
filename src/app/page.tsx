@@ -69,7 +69,7 @@ const faqItems = [
   },
   {
     question: '無料プランでも大きな画像を処理できますか？',
-    answer: 'はい。無料プランでも大きな画像は自動で軽くして処理できます。より高画質で出力したい場合や大きな画像をそのまま扱いたい場合は Pro が向いています。',
+    answer: 'はい。無料プランでも大きな画像は自動で軽くして処理できます。高精度で切り抜きたい場合や大きな画像をそのまま扱いたい場合は Pro が向いています。',
   },
   {
     question: '背景透過だけでなく、色や背景を変えられますか？',
@@ -205,7 +205,7 @@ export default async function Home() {
       'ブラウザ完結・登録不要',
       '背景色変更とテンプレート背景',
       '商用利用対応',
-      '高画質なProオプション',
+      'Proの高精度背景透過',
     ],
     screenshot: 'https://bg.quicktools.jp/ogp-main.jpg',
     creator: {
@@ -429,26 +429,6 @@ export default async function Home() {
               <div className="bg-white p-5 sm:p-6 rounded-xl shadow-soft hover-lift border-2 border-amber-100/50 relative overflow-hidden">
                 <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-100/50 to-transparent w-32 h-32 transform rotate-45 translate-x-16 -translate-y-16"></div>
                 <div className="flex items-start relative z-10">
-                  <div className="bg-indigo-100 p-3 rounded-xl mr-4 flex-shrink-0 flex items-center justify-center">
-                    <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="AI背景生成アイコン">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2 flex items-center">
-                      AIで背景を生成・合成
-                      <span className="ml-2 text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-400 text-white px-2 py-0.5 rounded-full shadow-sm">PRO</span>
-                    </h3>
-                    <p className="text-gray-600">
-                      テキストで指示するだけで、被写体の影や照明に合わせた自然な背景をAIが自動生成します。
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white p-5 sm:p-6 rounded-xl shadow-soft hover-lift border-2 border-amber-100/50 relative overflow-hidden">
-                <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-100/50 to-transparent w-32 h-32 transform rotate-45 translate-x-16 -translate-y-16"></div>
-                <div className="flex items-start relative z-10">
                   <div className="bg-amber-100 p-3 rounded-xl mr-4 flex-shrink-0 flex items-center justify-center">
                     <svg className="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="Proプランアイコン">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
@@ -456,11 +436,11 @@ export default async function Home() {
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-2 flex items-center">
-                      高画質出力・高精度モード
+                      高精度モード
                       <span className="ml-2 text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-400 text-white px-2 py-0.5 rounded-full shadow-sm">PRO</span>
                     </h3>
                     <p className="text-gray-600">
-                      無料より大きな画像を扱え、高精度モードを選べます。プレミアムAI機能は月30回まで利用できます。
+                      無料より大きな画像を扱え、高精度モードを選べます。
                     </p>
                   </div>
                 </div>

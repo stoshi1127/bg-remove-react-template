@@ -7,7 +7,6 @@ export type ImageSuccessResponse = {
   outputUrl: string;
   contentType: string;
   processingMode?: string;
-  premiumRemaining?: number;
 };
 
 export function getDefaultImageResponseMode(): ImageResponseMode {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useRef, useEffect, useLayoutEffect } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 // heic2any は必要な時だけ動的 import します
 import Link from "next/link";
@@ -36,10 +36,6 @@ type InFile = {
   sourceQualityMode?: ProcessingMode;
   lastProcessingMode?: ProcessingMode;
   wasCompressedForFree?: boolean;
-  wasEnhanced?: boolean;
-  outputLongSide?: number;
-  outputWidth?: number;
-  outputHeight?: number;
   processedSourceUrl?: string; // 背景除去へ実際に渡した画像（復元ブラシ用）
   transparentOutputUrl?: string; // 背景合成前の透過画像
   refinedTransparentOutputUrl?: string; // 手動修正後の透過画像
@@ -53,14 +49,6 @@ import UploadArea from "./UploadArea";
 import PrimaryButton from "./PrimaryButton";
 import AdSlot from "./AdSlot";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, FREE_TARGET_BYTES, FREE_MAX_MP, PRO_MAX_UPLOAD_BYTES, PRO_MAX_MP, PRO_MAX_SIDE, FREE_OUTPUT_MAX_SIDE, PRO_OUTPUT_MAX_SIDE } from "@/lib/image/clientLimits";
-import {
-  normalizeDataUrlLongSide,
-  resizeDataUrlLongSide,
-  pickEsrganScaleForTarget,
-  toEnhanceLongSide,
-  compressDataUrlForApi,
-  computeUpscaledDimensions,
-} from '@/lib/image/enhance';
 import { trackAnalyticsEvent } from '@/lib/analytics/events';
 import {
   getProcessingFailureReason,
@@ -75,12 +63,10 @@ import CutoutRefinementEditor, { type RefinementTool } from './CutoutRefinementE
 import { normalizeClientImageMime } from '@/lib/upload/limits';
 import { buildInputUploadPath } from '@/lib/blob/imageStorage';
 import { IMAGE_RESPONSE_MODE_HEADER, type ImageSuccessResponse } from '@/lib/imageApi';
-import { toCanvasSafeImageUrl } from '@/lib/client/canvasImage';
-
+import { resizeDataUrlLongSide, toCanvasSafeImageUrl } from '@/lib/client/canvasImage';
 type AdUserPlan = 'pro' | 'free' | 'guest';
 type AdPlacement = 'after_cta' | 'bottom';
-type ProcessingMode = 'standard' | 'pro_high_precision' | 'ai_generate';
-type EnhanceTarget = '1k' | '2k' | '4k';
+type ProcessingMode = 'standard' | 'pro_high_precision';
 type OversizedPromptItem = {
   id: string;
   name: string;
@@ -129,7 +115,6 @@ const IMAGE_API_MODE = process.env.NEXT_PUBLIC_IMAGE_API_MODE === 'url'
     ? 'blob'
     : 'url';
 const PROCESSING_MODE_SESSION_KEY = 'bgremover_processing_mode';
-
 function isDataUrl(value: string): boolean {
   return value.startsWith('data:');
 }
@@ -153,7 +138,6 @@ function withImageResponseMode(init?: HeadersInit): HeadersInit {
 async function parseImageApiSuccess(response: Response): Promise<{
   contentType: string;
   outputUrl: string;
-  premiumRemaining?: number;
   processingMode?: ProcessingMode;
 }> {
   const contentType = response.headers.get('content-type') || '';
@@ -162,7 +146,6 @@ async function parseImageApiSuccess(response: Response): Promise<{
     return {
       contentType: data.contentType,
       outputUrl: data.outputUrl,
-      premiumRemaining: data.premiumRemaining,
       processingMode: data.processingMode as ProcessingMode | undefined,
     };
   }
@@ -171,109 +154,9 @@ async function parseImageApiSuccess(response: Response): Promise<{
   return {
     contentType: blob.type || contentType || 'image/png',
     outputUrl: await blobToDataUrl(blob),
-    premiumRemaining: Number(response.headers.get('x-premium-remaining') || '') || undefined,
     processingMode: (response.headers.get('x-processing-mode') as ProcessingMode | null) ?? undefined,
   };
 }
-
-/** blob: または data: を Replicate が受け付ける data URI に変換 */
-async function urlToDataUrl(url: string): Promise<string> {
-  if (url.startsWith('data:')) return url;
-  const res = await fetch(toCanvasSafeImageUrl(url));
-  const blob = await res.blob();
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error('read failed'));
-    reader.readAsDataURL(blob);
-  });
-}
-
-/** アスペクト比に合わせてカンバス中心に画像を配置（パディング）する前処理 */
-async function padImageToRatio(blob: Blob, ratio: string): Promise<Blob> {
-  if (ratio === 'original' || ratio === 'fit-subject') {
-    return blob;
-  }
-
-
-  const useBitmap = 'createImageBitmap' in window;
-  let sourceImg: HTMLImageElement | ImageBitmap | null = null;
-  let objectUrl = '';
-
-  try {
-    if (useBitmap) {
-      sourceImg = await createImageBitmap(blob);
-    } else {
-      objectUrl = URL.createObjectURL(blob);
-      sourceImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('画像読み込み失敗'));
-        img.src = objectUrl;
-      });
-    }
-
-    const imgWidth = sourceImg.width;
-    const imgHeight = sourceImg.height;
-
-    let targetWidth = imgWidth;
-    let targetHeight = imgHeight;
-
-    if (ratio === '1:1') {
-      const size = Math.max(imgWidth, imgHeight);
-      targetWidth = size;
-      targetHeight = size;
-    } else if (ratio === '16:9') {
-      // 16:9の枠に収める
-      if (imgWidth / imgHeight > 16 / 9) {
-        targetWidth = imgWidth;
-        targetHeight = Math.round(imgWidth * 9 / 16);
-      } else {
-        targetHeight = imgHeight;
-        targetWidth = Math.round(imgHeight * 16 / 9);
-      }
-    } else if (ratio === '4:3') {
-      // 4:3の枠に収める
-      if (imgWidth / imgHeight > 4 / 3) {
-        targetWidth = imgWidth;
-        targetHeight = Math.round(imgWidth * 3 / 4);
-      } else {
-        targetHeight = imgHeight;
-        targetWidth = Math.round(imgHeight * 4 / 3);
-      }
-    }
-
-    // 元と全く同じならそのまま返す
-    if (targetWidth === imgWidth && targetHeight === imgHeight) {
-      return blob;
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas context no available');
-
-    // 背景は透明のまま、中央に描画
-    ctx.clearRect(0, 0, targetWidth, targetHeight);
-    const offsetX = Math.round((targetWidth - imgWidth) / 2);
-    const offsetY = Math.round((targetHeight - imgHeight) / 2);
-    ctx.drawImage(sourceImg as CanvasImageSource, offsetX, offsetY, imgWidth, imgHeight);
-
-
-    return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((b) => {
-        if (b) resolve(b);
-        else reject(new Error('Canvas to Blob failed'));
-      }, 'image/png');
-    });
-  } finally {
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    if (sourceImg && 'close' in sourceImg) sourceImg.close();
-  }
-}
-
-
 type BgRemoverMultiProps = {
   isPro?: boolean;
   adUserPlan?: AdUserPlan;
@@ -294,18 +177,8 @@ export default function BgRemoverMulti({
   const [customColor, setCustomColor] = useState<string>('#FFFFFF');
   const [selectedRatio, setSelectedRatio] = useState<string>('fit-subject');
 
-  // --- 背景拡張: 任意画像 / AI生成 / なじませる ---
   const [customBgImage, setCustomBgImage] = useState<string | null>(null); // 任意背景画像のData URL
-  const [aiBgPrompt, setAiBgPrompt] = useState<string>(''); // AI背景生成のテキスト入力
-  const [aiBgPreset, setAiBgPreset] = useState<string | null>(null); // 選択されたAIプリセット
-  const [aiBgError, setAiBgError] = useState<string | null>(null); // AI背景生成エラー
-  const [premiumRemaining, setPremiumRemaining] = useState<number | null>(null); // 残回数
   const customBgInputRef = useRef<HTMLInputElement>(null);
-  // 背景処理モード: 'normal'=従来bg-remove, 'ai_generate'=bria/generate-background
-  const [bgMode, setBgMode] = useState<'normal' | 'ai_generate'>('normal');
-  // 「自然になじませる」ON/OFF（デフォルトOFF、テンプレ/カラー/カスタム画像選択時のみ有効）
-  const [blendEnabled, setBlendEnabled] = useState(false);
-
   const [busy, setBusy] = useState(false);
   const survey = useUsageSurvey();
   const finishSurvey = survey.finish;
@@ -317,36 +190,27 @@ export default function BgRemoverMulti({
   const [progress, setProgress] = useState<number>(0);
   const [processedCount, setProcessedCount] = useState<number>(0);
   const [oversizedPromptItems, setOversizedPromptItems] = useState<OversizedPromptItem[]>([]);
+  const oversizedDialogRef = useRef<HTMLDialogElement>(null);
+  const oversizedDialogOpen = oversizedPromptItems.length > 0;
+
+  useEffect(() => {
+    const dialog = oversizedDialogRef.current;
+    if (!oversizedDialogOpen || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [oversizedDialogOpen]);
   const [selectedProcessingMode, setSelectedProcessingMode] = useState<ProcessingMode>(() =>
     isPro ? 'pro_high_precision' : 'standard'
   );
-  const [enhancingFileId, setEnhancingFileId] = useState<string | null>(null);
-  const [enhanceProgress, setEnhanceProgress] = useState<number>(0);
-  const [batchEnhanceState, setBatchEnhanceState] = useState<{
-    inProgress: boolean;
-    target: EnhanceTarget | null;
-    completed: number;
-    total: number;
-  }>({
-    inProgress: false,
-    target: null,
-    completed: 0,
-    total: 0,
-  });
-  const [pendingEnhance, setPendingEnhance] = useState<{ fileId: string; target: EnhanceTarget } | null>(null);
-  const [pendingBatchTarget, setPendingBatchTarget] = useState<EnhanceTarget | null>(null);
+  const [reprocessingFileId, setReprocessingFileId] = useState<string | null>(null);
   const [refinementFileId, setRefinementFileId] = useState<string | null>(null);
   const [editorAdDismissed, setEditorAdDismissed] = useState(false);
-  const proOfferImpressionTrackedRef = useRef(false);
   const sectionModeRef = useRef<HTMLDivElement>(null);
-  const sectionAiPromptRef = useRef<HTMLDivElement>(null);
   const sectionSizeRef = useRef<HTMLDivElement>(null);
   const sectionBgRef = useRef<HTMLDivElement>(null);
-  const sectionBlendRef = useRef<HTMLDivElement>(null);
   const sectionFilesRef = useRef<HTMLDivElement>(null);
   const ctaRef = useRef<HTMLDivElement>(null);
   const [isCtaVisible, setIsCtaVisible] = useState<boolean>(true);
-  const enhanceProgressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // 並行処理制限の設定（ユーザーには見せず、完全自動）
   const [maxConcurrentProcesses, setMaxConcurrentProcesses] = useState<number>(5); // デフォルト5並行
@@ -378,34 +242,11 @@ export default function BgRemoverMulti({
   const hasCompletedResults = inputs.some(input => input.status === 'completed');
   const shouldShowResultAd = adsEnabled && !isPro && hasCompletedResults;
   const HEADER_OFFSET_PX = 88;
-
-  /** AI背景生成でプリセットもテキストも未指定 */
-  const aiBgPromptIncomplete =
-    selectedProcessingMode === 'ai_generate' && !aiBgPreset && !aiBgPrompt.trim();
-
-  /** AI背景生成 or ナチュラルブレンド（なじませる＋テンプレ）—「被写体に合わせる」は未対応 */
-  const aiBlendOrGenerateActive =
-    bgMode === 'ai_generate' || (bgMode === 'normal' && blendEnabled && !!selectedTemplate);
-
-  useLayoutEffect(() => {
-    if (aiBlendOrGenerateActive && selectedRatio === 'fit-subject') {
-      setSelectedRatio('original');
-    }
-  }, [aiBlendOrGenerateActive, selectedRatio]);
-
   const scrollToSectionWithHeaderOffset = useCallback((target: HTMLDivElement | null) => {
     if (!target) return;
     const y = target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET_PX;
     window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
   }, []);
-
-  useEffect(() => {
-    if (isPro) return;
-    if (!hasCompletedResults) return;
-    if (proOfferImpressionTrackedRef.current) return;
-    trackAnalyticsEvent('pro_high_precision_impression', { section: 'result' });
-    proOfferImpressionTrackedRef.current = true;
-  }, [hasCompletedResults, isPro]);
 
   useEffect(() => {
     if (busy || !imageProcessing) return;
@@ -416,7 +257,7 @@ export default function BgRemoverMulti({
   }, [busy, imageProcessing, inputs, finishSurvey]);
 
   const focusResults = useCallback(() => resultsFocusRef.current?.focus({ preventScroll: true }), []);
-  const processingModalOpen = busy || !!enhancingFileId || batchEnhanceState.inProgress;
+  const processingModalOpen = busy || reprocessingFileId !== null;
   useEffect(() => {
     if (!processingModalOpen) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -727,21 +568,6 @@ export default function BgRemoverMulti({
             }).catch(err => {
               console.error("Bounding box calculation failed:", err);
             });
-            const img = new Image();
-            if (!isDataUrl(newOutputUrl)) {
-              img.crossOrigin = 'anonymous';
-            }
-            img.onload = () => {
-              const w = img.naturalWidth;
-              const h = img.naturalHeight;
-              setInputs(prev => prev.map(i => i.id === id ? {
-                ...i,
-                outputLongSide: Math.max(w, h),
-                outputWidth: w,
-                outputHeight: h,
-              } : i));
-            };
-            img.src = newOutputUrl;
           } else if (newOutputUrl !== undefined) {
             updates.outputUrl = newOutputUrl;
           }
@@ -776,24 +602,6 @@ export default function BgRemoverMulti({
         reject(new Error('画像サイズの取得に失敗しました。'));
       };
       img.src = objectUrl;
-    });
-  }, []);
-
-  const getImageDimensionsFromUrl = useCallback(async (imageUrl: string): Promise<{ width: number; height: number; longSide: number }> => {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      if (!isDataUrl(imageUrl)) {
-        img.crossOrigin = 'anonymous';
-      }
-      img.onload = () => {
-        resolve({
-          width: img.naturalWidth,
-          height: img.naturalHeight,
-          longSide: Math.max(img.naturalWidth, img.naturalHeight),
-        });
-      };
-      img.onerror = () => reject(new Error('画像サイズの取得に失敗しました。'));
-      img.src = imageUrl;
     });
   }, []);
 
@@ -905,30 +713,6 @@ export default function BgRemoverMulti({
     window.location.href = '/?buyPro=1#pro';
   }, [billingEnabled]);
 
-  // --- プレミアムAI残回数の取得 ---
-  const fetchPremiumRemaining = useCallback(async () => {
-    if (!isPro) return;
-    try {
-      const res = await fetch('/api/premium-usage');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.available) setPremiumRemaining(data.remaining);
-      }
-    } catch { /* ignore */ }
-  }, [isPro]);
-
-  useEffect(() => { fetchPremiumRemaining(); }, [fetchPremiumRemaining]);
-
-  // AI背景プリセット
-  const aiBgPresets = [
-    { key: 'cafe', label: 'カフェ風', prompt: 'cozy cafe interior with warm lighting' },
-    { key: 'nature', label: '自然', prompt: 'beautiful natural outdoor scenery with soft sunlight' },
-    { key: 'studio', label: 'スタジオ', prompt: 'professional photography studio with clean background' },
-    { key: 'office', label: 'オフィス', prompt: 'modern clean office space' },
-    { key: 'city', label: '街並み', prompt: 'urban city street scene' },
-    { key: 'sky', label: '空', prompt: 'beautiful blue sky with clouds' },
-  ];
-
   // --- 任意背景画像の選択ハンドラ ---
   const handleCustomBgSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -942,38 +726,18 @@ export default function BgRemoverMulti({
       const dataUrl = reader.result as string;
       setCustomBgImage(dataUrl);
       setSelectedTemplate(dataUrl); // applyTemplate で使える形にする
-      setBgMode('normal');
-      setAiBgPreset(null); setAiBgPrompt('');
       trackAnalyticsEvent('bg_custom_image_applied', {});
-      setTimeout(() => scrollToSectionWithHeaderOffset(sectionBlendRef.current), 100);
     };
     reader.readAsDataURL(file);
     // input をリセット（同じファイルを再選択できるように）
     e.target.value = '';
-  }, [isPro, goToProPurchase, scrollToSectionWithHeaderOffset]);
-
-  // handleAiBgGenerate / handleBlend は handleRemove 内に統合済みのため削除
-
+  }, [isPro, goToProPurchase]);
   const handleSelectProcessingMode = useCallback((nextMode: ProcessingMode) => {
-    if (nextMode === 'pro_high_precision' && !isPro) {
-      trackAnalyticsEvent('pro_high_precision_click', { reason: 'pre_mode_selector', isPro });
-      goToProPurchase('pre_mode_selector');
-      return;
-    }
+    if (!isPro && nextMode === 'pro_high_precision') return;
     setSelectedProcessingMode(nextMode);
-    // 仕上げを「AIで背景を作る」以外に戻したら bgMode も通常へ（さもないと bgMode が ai_generate のまま「被写体に合わせる」が無効化され続ける）
-    if (nextMode !== 'ai_generate') {
-      setBgMode('normal');
-    }
     trackAnalyticsEvent('processing_mode_selected', { mode: nextMode, isPro });
-    setTimeout(() => {
-      if (nextMode === 'ai_generate') {
-        scrollToSectionWithHeaderOffset(sectionAiPromptRef.current);
-      } else {
-        scrollToSectionWithHeaderOffset(sectionSizeRef.current);
-      }
-    }, 100);
-  }, [goToProPurchase, isPro, scrollToSectionWithHeaderOffset]);
+    setTimeout(() => scrollToSectionWithHeaderOffset(sectionSizeRef.current), 100);
+  }, [isPro, scrollToSectionWithHeaderOffset]);
 
   const createStandardOutputUrl = useCallback(async (imageUrl: string) => {
     if (!isDataUrl(imageUrl)) {
@@ -981,58 +745,6 @@ export default function BgRemoverMulti({
     }
     return resizeDataUrlLongSide(imageUrl, 1600);
   }, []);
-
-  const runEnhance = useCallback(async (sourceImageUrl: string, target: EnhanceTarget) => {
-    const targetLongSide = toEnhanceLongSide(target);
-    const normalizedSource = isDataUrl(sourceImageUrl)
-      ? await normalizeDataUrlLongSide(sourceImageUrl, 1440)
-      : null;
-    const sourceLongSide = normalizedSource
-      ? normalizedSource.longSide
-      : (await getImageDimensionsFromUrl(sourceImageUrl)).longSide;
-    const scale = pickEsrganScaleForTarget(sourceLongSide, targetLongSide);
-
-    trackAnalyticsEvent('enhance_started', { target, targetLongSide, scale });
-    const startedAt = Date.now();
-
-    const body = isDataUrl(sourceImageUrl)
-      ? {
-          imageDataUrl: await compressDataUrlForApi(normalizedSource!.dataUrl),
-          scale,
-        }
-      : {
-          imageUrl: sourceImageUrl,
-          scale,
-        };
-
-    const response = await fetch('/api/enhance', {
-      method: 'POST',
-      headers: withImageResponseMode({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ error: 'くっきり処理に失敗しました。' }));
-      trackAnalyticsEvent('enhance_failed', {
-        target,
-        status: response.status,
-        message: errorData?.error ?? 'unknown',
-        durationMs: Date.now() - startedAt,
-      });
-      throw new Error(errorData?.error || 'くっきり処理に失敗しました。');
-    }
-
-    const enhanced = await parseImageApiSuccess(response);
-    const finalDataUrl = isDataUrl(enhanced.outputUrl)
-      ? await resizeDataUrlLongSide(enhanced.outputUrl, targetLongSide)
-      : enhanced.outputUrl;
-    trackAnalyticsEvent('enhance_succeeded', {
-      target,
-      targetLongSide,
-      durationMs: Date.now() - startedAt,
-    });
-    return finalDataUrl;
-  }, [getImageDimensionsFromUrl]);
 
   // 画像合成関数
   const applyTemplate = async (
@@ -1319,7 +1031,6 @@ export default function BgRemoverMulti({
         sourceQualityMode: selectedProcessingMode,
         lastProcessingMode: selectedProcessingMode,
         wasCompressedForFree: false,
-        wasEnhanced: false,
       });
     }
     setInputs(newInputs);
@@ -1388,12 +1099,12 @@ export default function BgRemoverMulti({
 
             if (file.blob.size > MAX_UPLOAD_BYTES) {
               const sizeMb = (file.blob.size / 1024 / 1024).toFixed(1);
-              issues.push(`データが大きい（${sizeMb}MB → 無料は${MAX_UPLOAD_MB}MBまで）`);
+              issues.push(`ファイルサイズが上限を超えています（${sizeMb}MiB）`);
             }
 
             const meta = await getImageDimensions(file.blob).catch(() => null);
             if (meta && meta.mp > FREE_MAX_MP) {
-              issues.push(`画質がとても高い（${meta.width}×${meta.height}px）`);
+              issues.push(`画素数が上限を超えています（${meta.width}×${meta.height}px）`);
             }
 
             if (issues.length === 0) return null;
@@ -1405,7 +1116,6 @@ export default function BgRemoverMulti({
       if (oversizedWithReasons.length > 0) {
         console.info('[upload_too_large]', { count: oversizedWithReasons.length, files: oversizedWithReasons.map((i) => i.name) });
         setOversizedPromptItems(oversizedWithReasons);
-        setMsg('大きな写真があります。処理方法を選んでください。');
         return;
       }
     }
@@ -1419,77 +1129,6 @@ export default function BgRemoverMulti({
       maxConcurrentProcesses,
     );
 
-    // --- AI処理モードの事前チェック ---
-    const useAiApi = bgMode === 'ai_generate' || (bgMode === 'normal' && blendEnabled && selectedTemplate);
-    if (useAiApi) {
-      if (!isPro) {
-        goToProPurchase('ai_bg_processing');
-        return;
-      }
-      // 残回数チェック
-      const needed = filesToProcess.length;
-      if (premiumRemaining !== null && premiumRemaining < needed) {
-        setAiBgError(`AI機能の残回数が足りません（必要: ${needed}回、残り: ${premiumRemaining}回）。来月にリセットされます。`);
-        return;
-      }
-    }
-
-    // blendモード用: 参照背景画像をData URLに変換（全ファイル共通なので事前に1回だけ変換）
-    let blendRefImageDataUrl: string | undefined;
-    let blendRefImageUrl: string | undefined; // Vercel 4.5MB制限回避のため、大きい場合はBlobにアップロード
-    if (bgMode === 'normal' && blendEnabled && selectedTemplate) {
-      try {
-        if (selectedTemplate.startsWith('#')) {
-          const canvas = document.createElement('canvas');
-          canvas.width = 512; canvas.height = 512;
-          const ctx = canvas.getContext('2d');
-          if (ctx) { ctx.fillStyle = selectedTemplate; ctx.fillRect(0, 0, 512, 512); }
-          blendRefImageDataUrl = canvas.toDataURL('image/png');
-        } else if (selectedTemplate.startsWith('data:')) {
-          blendRefImageDataUrl = selectedTemplate;
-        } else {
-          blendRefImageDataUrl = await urlToDataUrl(selectedTemplate);
-        }
-        // 大きい参照画像はBlobにアップロード（4.5MB制限回避）
-        if (blendRefImageDataUrl && !selectedTemplate.startsWith('#')) {
-          const res = await fetch(blendRefImageDataUrl);
-          const refBlob = await res.blob();
-          const refFile = new File([refBlob], 'ref.png', { type: refBlob.type || 'image/png' });
-          const img = new Image();
-          await new Promise<void>((resolve, reject) => {
-            img.onload = () => resolve();
-            img.onerror = reject;
-            img.src = blendRefImageDataUrl!;
-          });
-          const refResult = await uploadToBlob(buildInputUploadPath(refFile.name), refFile, {
-            access: 'public',
-            handleUploadUrl: '/api/upload/blob',
-            clientPayload: JSON.stringify({
-              sizeBytes: refFile.size,
-              mimeType: refFile.type,
-              width: img.naturalWidth,
-              height: img.naturalHeight,
-            }),
-          });
-          blendRefImageUrl = refResult.url;
-        }
-      } catch {
-        setAiBgError('背景画像の読み込みに失敗しました。');
-        return;
-      }
-    }
-
-    // AI背景生成用のプロンプトを事前構築
-    let aiPrompt = '';
-    if (bgMode === 'ai_generate') {
-      const presetPrompt = aiBgPresets.find(p => p.key === aiBgPreset)?.prompt || '';
-      aiPrompt = [presetPrompt, aiBgPrompt].filter(Boolean).join(', ');
-      if (!aiPrompt) {
-        setAiBgError('背景のスタイルを選ぶか、イメージを入力してください。');
-        return;
-      }
-    }
-
     // 大量ファイル処理時の自動調整
     if (filesToProcess.length > 20 && adaptiveConcurrency) {
       setMaxConcurrentProcesses(runConcurrencyLimit);
@@ -1498,11 +1137,7 @@ export default function BgRemoverMulti({
 
     surveyBatchIds.current = filesToProcess.map(input => input.id);
     survey.begin({ user_plan: adUserPlan, processing_mode: selectedProcessingMode, image_count: filesToProcess.length });
-    const processingType = getProcessingType({
-      backgroundMode: bgMode,
-      hasSelectedTemplate: !!selectedTemplate,
-      blendEnabled,
-    });
+    const processingType = getProcessingType(!!selectedTemplate);
     processingAnalyticsRef.current = {
       userPlan: adUserPlan,
       processingMode: selectedProcessingMode,
@@ -1526,7 +1161,6 @@ export default function BgRemoverMulti({
     setImageProcessing(true);
     setBusy(true);
     setMsg(null);
-    setAiBgError(null);
     setProgress(0);
     setProcessedCount(0);
 
@@ -1550,7 +1184,6 @@ export default function BgRemoverMulti({
       const requestStartTime = Date.now(); // API レスポンス時間測定用
       let analyticsOutcomeRecorded = false;
       let failureStage: ProcessingFailureStage = 'client_preparation';
-      let processedSourceUrlForRefinement: string | undefined;
       const recordAnalyticsFailure = (error: unknown, httpStatus?: number) => {
         const run = processingAnalyticsRef.current;
         if (analyticsOutcomeRecorded || !run) return;
@@ -1636,17 +1269,14 @@ export default function BgRemoverMulti({
 
         // 復元ブラシでは、APIへ実際に渡した画像と透過結果の座標を一致させる必要がある。
         // HEIC変換後・Free圧縮後のBlobをセッション中だけ保持する。
-        if (!useAiApi) {
-          const processedSourceUrl = URL.createObjectURL(blobForRequest);
-          processedSourceUrlForRefinement = processedSourceUrl;
-          registerObjectUrl(processedSourceUrl);
-          setInputs(current => current.map(item => item.id === input.id ? {
-            ...item,
-            processedSourceUrl,
-            refinementAvailable: false,
-            hasRefinement: false,
-          } : item));
-        }
+        const processedSourceUrl = URL.createObjectURL(blobForRequest);
+        registerObjectUrl(processedSourceUrl);
+        setInputs(current => current.map(item => item.id === input.id ? {
+          ...item,
+          processedSourceUrl,
+          refinementAvailable: false,
+          hasRefinement: false,
+        } : item));
 
         // ログ記録：API リクエスト開始
         addLog({
@@ -1687,173 +1317,7 @@ export default function BgRemoverMulti({
         }
 
         let response: Response;
-        if (useAiApi) {
-          // --- AI処理パス: bria/generate-background ---
-          updateInputStatus(input.id, "processing");
-
-          // アスペクト比指定（1:1等）があり、かつ被写体を確実に合成したい場合
-          // 「背景除去」→「パディング」→「AI背景生成」の2段階フローで行う
-          if (selectedRatio !== 'original' && selectedRatio !== 'fit-subject') {
-            try {
-              updateInputStatus(input.id, "processing", "背景を除去して比率を調整中...");
-
-              // Phase 1: 背景除去 (透明PNG取得)
-              // Pro で 4MB超は Vercel のリクエストボディ上限を超えやすいため、Blob直アップロード→JSON（URL）で呼ぶ
-              const phase1UseBlobUrl = USE_DIRECT_UPLOAD;
-              let phase1Res: Response;
-              if (phase1UseBlobUrl) {
-                failureStage = 'input_upload';
-                const uploadFile = new File([blobForRequest], nameForRequest, {
-                  type: normalizeClientImageMime(blobForRequest, nameForRequest),
-                });
-                const phase1BlobResult = await uploadToBlob(buildInputUploadPath(uploadFile.name), uploadFile, {
-                  access: 'public',
-                  handleUploadUrl: '/api/upload/blob',
-                  clientPayload: JSON.stringify({
-                    sizeBytes: uploadFile.size,
-                    mimeType: uploadFile.type,
-                    width: imageMeta.width,
-                    height: imageMeta.height,
-                  }),
-                });
-                failureStage = 'api_request';
-                phase1Res = await fetch("/api/remove-bg", {
-                  method: "POST",
-                  headers: withImageResponseMode({ "Content-Type": "application/json" }),
-                  body: JSON.stringify({
-                    imageUrl: phase1BlobResult.url,
-                    sourceBlobUrl: phase1BlobResult.url,
-                    processingMode: requestedProcessingMode,
-                  }),
-                  signal: combinedSignal,
-                });
-              } else {
-                const phase1FormData = new FormData();
-                phase1FormData.append("file", blobForRequest, nameForRequest);
-                phase1FormData.append("processingMode", requestedProcessingMode);
-                failureStage = 'api_request';
-                phase1Res = await fetch("/api/remove-bg", {
-                  method: "POST",
-                  headers: withImageResponseMode(),
-                  body: phase1FormData,
-                  signal: combinedSignal,
-                });
-              }
-
-              if (!phase1Res.ok) {
-                failureStage = 'api_response';
-                const phase1Error = new Error('背景除去（フェーズ1）に失敗しました');
-                recordAnalyticsFailure(phase1Error, phase1Res.status);
-                throw phase1Error;
-              }
-              failureStage = 'response_parse';
-              const phase1Image = await parseImageApiSuccess(phase1Res);
-              const transparentBlob = await fetch(phase1Image.outputUrl).then((res) => res.blob());
-
-              // Phase 2: アスペクト比に合わせてパディング
-              blobForRequest = await padImageToRatio(transparentBlob, selectedRatio);
-              const paddedMeta = await getImageDimensions(blobForRequest);
-
-              updateInputStatus(input.id, "processing", "AI背景を生成中...");
-
-              // Phase 3: AI合成（パディング済みの透明PNGを送信）
-              failureStage = 'input_upload';
-              const uploadFile = blobForRequest instanceof File
-                ? blobForRequest
-                : new File([blobForRequest], nameForRequest, { type: 'image/png' });
-
-              const blobResult = await uploadToBlob(buildInputUploadPath(uploadFile.name), uploadFile, {
-                access: 'public',
-                handleUploadUrl: '/api/upload/blob',
-                clientPayload: JSON.stringify({
-                  sizeBytes: uploadFile.size,
-                  mimeType: uploadFile.type,
-                  width: paddedMeta.width,
-                  height: paddedMeta.height,
-                }),
-              });
-
-              const aiBody: {
-                imageUrl: string;
-                sourceBlobUrl?: string;
-                mode?: 'generate' | 'blend';
-                prompt?: string;
-                refImageUrl?: string;
-                sourceRefBlobUrl?: string;
-                refImageDataUrl?: string;
-              } = { imageUrl: blobResult.url, sourceBlobUrl: blobResult.url };
-              if (bgMode === 'ai_generate') {
-                aiBody.mode = 'generate';
-                aiBody.prompt = aiPrompt;
-              } else if (blendRefImageUrl || blendRefImageDataUrl) {
-                aiBody.mode = 'blend';
-                if (blendRefImageUrl) {
-                  aiBody.refImageUrl = blendRefImageUrl;
-                  aiBody.sourceRefBlobUrl = blendRefImageUrl;
-                }
-                else aiBody.refImageDataUrl = blendRefImageDataUrl;
-              }
-
-              failureStage = 'api_request';
-              response = await fetch('/api/ai/generate-background', {
-                method: 'POST',
-                headers: withImageResponseMode({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify(aiBody),
-                signal: combinedSignal,
-              });
-            } catch (err) {
-              console.error('2-phase AI processing failed:', err);
-              throw err;
-            }
-          } else {
-            // 元の比率のままの場合は、briaのセグメンテーション（影の描画等）を活かすため1段階で処理
-            failureStage = 'input_upload';
-            const uploadFile = new File([blobForRequest], nameForRequest, {
-              type: normalizeClientImageMime(blobForRequest, nameForRequest),
-            });
-
-            const blobResult = await uploadToBlob(buildInputUploadPath(uploadFile.name), uploadFile, {
-              access: 'public',
-              handleUploadUrl: '/api/upload/blob',
-              clientPayload: JSON.stringify({
-                sizeBytes: uploadFile.size,
-                mimeType: uploadFile.type,
-                width: imageMeta.width,
-                height: imageMeta.height,
-              }),
-            });
-
-            const aiBody: {
-              imageUrl: string;
-              sourceBlobUrl?: string;
-              mode?: 'generate' | 'blend';
-              prompt?: string;
-              refImageUrl?: string;
-              sourceRefBlobUrl?: string;
-              refImageDataUrl?: string;
-            } = { imageUrl: blobResult.url, sourceBlobUrl: blobResult.url };
-            if (bgMode === 'ai_generate') {
-              aiBody.mode = 'generate';
-              aiBody.prompt = aiPrompt;
-            } else if (blendRefImageUrl || blendRefImageDataUrl) {
-              aiBody.mode = 'blend';
-              if (blendRefImageUrl) {
-                aiBody.refImageUrl = blendRefImageUrl;
-                aiBody.sourceRefBlobUrl = blendRefImageUrl;
-              }
-              else aiBody.refImageDataUrl = blendRefImageDataUrl;
-            }
-
-            failureStage = 'api_request';
-            response = await fetch('/api/ai/generate-background', {
-              method: 'POST',
-              headers: withImageResponseMode({ 'Content-Type': 'application/json' }),
-              body: JSON.stringify(aiBody),
-              signal: combinedSignal,
-            });
-          }
-
-        } else if (USE_DIRECT_UPLOAD) {
+        if (USE_DIRECT_UPLOAD) {
           failureStage = 'input_upload';
           const uploadFile = new File([blobForRequest], nameForRequest, {
             type: normalizeClientImageMime(blobForRequest, nameForRequest),
@@ -1913,8 +1377,7 @@ export default function BgRemoverMulti({
         if (!response.ok) {
           failureStage = 'api_response';
           const errorData = await response.json().catch(() => ({ error: "不明なサーバーエラー" }));
-          const errorLabel = useAiApi ? 'AI背景エラー' : '背景除去エラー';
-          const errorMessage = `${errorLabel}: ${errorData.error || response.statusText}`;
+          const errorMessage = `背景除去エラー: ${errorData.error || response.statusText}`;
 
           // ログ記録：エラー
           addLog({
@@ -1939,22 +1402,11 @@ export default function BgRemoverMulti({
           return;
         }
 
-        // AI API成功時: 残回数を更新
-        if (useAiApi) {
-          trackAnalyticsEvent('premium_ai_consumed', {
-            feature: bgMode === 'ai_generate' ? 'bg_generate' : 'bg_blend',
-          });
-        }
-
         failureStage = 'response_parse';
         const imageResult = await parseImageApiSuccess(response);
-        const transparentOutputUrl = useAiApi ? undefined : imageResult.outputUrl;
-        if (useAiApi && imageResult.premiumRemaining !== undefined) {
-          setPremiumRemaining(imageResult.premiumRemaining);
-        }
-
+        const transparentOutputUrl = imageResult.outputUrl;
         updateInputStatus(input.id, "processing");
-        const appliedProcessingMode = useAiApi ? 'pro_high_precision' : (imageResult.processingMode ?? requestedProcessingMode);
+        const appliedProcessingMode = imageResult.processingMode ?? requestedProcessingMode;
 
         // ログ記録：後処理開始
         addLog({
@@ -1968,40 +1420,22 @@ export default function BgRemoverMulti({
 
         failureStage = 'post_processing';
         try {
-          if (useAiApi) {
-            // AI処理時: 既に完成画像なのでテンプレート適用不要
-            // 出力が約1MP固定になるbriaモデルの制約を回避するため、元画像が大きい場合は自動で高画質化(アップスケール)する
-            const originalLongSide = Math.max(imageMeta.width, imageMeta.height);
-            if (originalLongSide > 1200) {
-              try {
-                updateInputStatus(input.id, "processing", "AI生成完了。高画質化しています...");
-                let target: EnhanceTarget = '1k';
-                if (originalLongSide > 2500) target = '4k';
-                else if (originalLongSide > 1500) target = '2k';
+          // 通常処理: 背景除去後の画像からバウンディングボックスを計算してテンプレ適用
+          const subjectBbox = await Promise.race([
+            calculateBoundingBox(finalUrl),
+            new Promise<undefined>((_, reject) =>
+              setTimeout(() => reject(new Error('バウンディングボックス計算タイムアウト')), 15000)
+            )
+          ]);
 
-                finalUrl = await runEnhance(finalUrl, target);
-              } catch (enhanceErr) {
-                console.warn('Auto enhance failed after bria generation:', enhanceErr);
-              }
-            }
-          } else {
-            // 通常処理: 背景除去後の画像からバウンディングボックスを計算してテンプレ適用
-            const subjectBbox = await Promise.race([
-              calculateBoundingBox(finalUrl),
-              new Promise<undefined>((_, reject) =>
-                setTimeout(() => reject(new Error('バウンディングボックス計算タイムアウト')), 15000)
+          if (selectedRatio !== '1:1' || selectedTemplate) {
+            const templateUrl = selectedTemplate ?? 'transparent';
+            finalUrl = await Promise.race([
+              applyTemplate(finalUrl, templateUrl, selectedRatio, subjectBbox),
+              new Promise<string>((_, reject) =>
+                setTimeout(() => reject(new Error('テンプレート適用タイムアウト')), 30000)
               )
             ]);
-
-            if (selectedRatio !== '1:1' || selectedTemplate) {
-              const templateUrl = selectedTemplate ?? 'transparent';
-              finalUrl = await Promise.race([
-                applyTemplate(finalUrl, templateUrl, selectedRatio, subjectBbox),
-                new Promise<string>((_, reject) =>
-                  setTimeout(() => reject(new Error('テンプレート適用タイムアウト')), 30000)
-                )
-              ]);
-            }
           }
 
           updateInputStatus(input.id, "completed", undefined, finalUrl);
@@ -2013,11 +1447,10 @@ export default function BgRemoverMulti({
             next.wasCompressedForFree = wasCompressedForFree;
             next.highQualityOutputUrl = finalUrl;
             next.standardOutputUrl = finalUrl;
-            next.wasEnhanced = false;
-            next.processedSourceUrl = processedSourceUrlForRefinement ?? next.processedSourceUrl;
+            next.processedSourceUrl = processedSourceUrl;
             next.transparentOutputUrl = transparentOutputUrl;
             next.refinedTransparentOutputUrl = undefined;
-            next.refinementAvailable = !useAiApi && !!transparentOutputUrl && !!next.processedSourceUrl;
+            next.refinementAvailable = !!transparentOutputUrl;
             next.hasRefinement = false;
             next.appliedRatio = selectedRatio;
             next.appliedTemplate = selectedTemplate;
@@ -2284,7 +1717,6 @@ export default function BgRemoverMulti({
         boundingBox: bbox,
         highQualityOutputUrl: refinedFinalUrl,
         standardOutputUrl: standardUrl,
-        wasEnhanced: false,
         hasRefinement: true,
       } : item));
       trackAnalyticsEvent('refinement_editor_applied', {
@@ -2307,7 +1739,7 @@ export default function BgRemoverMulti({
       return;
     }
 
-    setEnhancingFileId(input.id);
+    setReprocessingFileId(input.id);
     setMsg(null);
     updateInputStatus(input.id, 'processing', undefined);
 
@@ -2381,7 +1813,6 @@ export default function BgRemoverMulti({
         wasCompressedForFree: false,
         highQualityOutputUrl: remadeDataUrl,
         standardOutputUrl: standardUrl,
-        wasEnhanced: false,
         processedSourceUrl: remadeSourceUrl,
         transparentOutputUrl: remadeDataUrl,
         refinedTransparentOutputUrl: undefined,
@@ -2395,136 +1826,10 @@ export default function BgRemoverMulti({
       setMsg(message);
       updateInputStatus(input.id, 'error', message);
     } finally {
-      setEnhancingFileId(null);
+      setReprocessingFileId(null);
     }
   };
 
-  const handleEnhanceForFile = async (input: InFile, target: EnhanceTarget) => {
-    if (!isPro) {
-      goToProPurchase('result_enhance');
-      return;
-    }
-
-    setEnhancingFileId(input.id);
-    setEnhanceProgress(0);
-    setMsg(null);
-
-    if (enhanceProgressTimerRef.current) {
-      clearInterval(enhanceProgressTimerRef.current);
-    }
-    enhanceProgressTimerRef.current = setInterval(() => {
-      setEnhanceProgress((prev) => {
-        if (prev >= 92) return prev;
-        const next = prev + (prev < 45 ? 9 : prev < 75 ? 5 : 2);
-        return Math.min(next, 92);
-      });
-    }, 220);
-
-    try {
-      trackAnalyticsEvent('enhance_target_selected', { target });
-      const sourceImageUrl = input.highQualityOutputUrl || input.outputUrl;
-      if (!sourceImageUrl) {
-        throw new Error('くっきり処理する画像が見つかりません。');
-      }
-      const enhancedDataUrl = await runEnhance(sourceImageUrl, target);
-      if (enhanceProgressTimerRef.current) {
-        clearInterval(enhanceProgressTimerRef.current);
-        enhanceProgressTimerRef.current = null;
-      }
-      setEnhanceProgress(100);
-      updateInputStatus(input.id, 'completed', undefined, enhancedDataUrl);
-      const standardUrl = await createStandardOutputUrl(enhancedDataUrl).catch(() => enhancedDataUrl);
-      setInputs(prev => prev.map(item => item.id === input.id ? {
-        ...item,
-        highQualityOutputUrl: enhancedDataUrl,
-        standardOutputUrl: standardUrl,
-        wasEnhanced: true,
-      } : item));
-      await new Promise((resolve) => setTimeout(resolve, 220));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'くっきり処理に失敗しました。';
-      setMsg(message);
-    } finally {
-      if (enhanceProgressTimerRef.current) {
-        clearInterval(enhanceProgressTimerRef.current);
-        enhanceProgressTimerRef.current = null;
-      }
-      setEnhanceProgress(0);
-      setEnhancingFileId(null);
-    }
-  };
-
-  const handleBatchEnhance = async (target: EnhanceTarget) => {
-    if (!isPro) {
-      goToProPurchase('result_batch_enhance');
-      return;
-    }
-
-    const targetPx = toEnhanceLongSide(target);
-    const completedFiles = inputs.filter(
-      (input) => input.status === 'completed'
-        && (input.highQualityOutputUrl || input.outputUrl)
-        && (input.outputLongSide ?? 0) < targetPx
-    );
-    if (completedFiles.length === 0) {
-      setMsg('対象サイズ未満の画像がありません。すべて既にそのサイズ以上です。');
-      return;
-    }
-
-    setPendingBatchTarget(null);
-    setBatchEnhanceState({
-      inProgress: true,
-      target,
-      completed: 0,
-      total: completedFiles.length,
-    });
-    setMsg(`${completedFiles.length}枚を${target.toUpperCase()}へ高画質化しています...`);
-
-    let successCount = 0;
-    let failureCount = 0;
-    for (const input of completedFiles) {
-      setEnhancingFileId(input.id);
-      try {
-        const sourceImageUrl = input.highQualityOutputUrl || input.outputUrl;
-        if (!sourceImageUrl) {
-          throw new Error('くっきり処理する画像が見つかりません。');
-        }
-        const enhancedDataUrl = await runEnhance(sourceImageUrl, target);
-        updateInputStatus(input.id, 'completed', undefined, enhancedDataUrl);
-        const standardUrl = await createStandardOutputUrl(enhancedDataUrl).catch(() => enhancedDataUrl);
-        setInputs(prev => prev.map(item => item.id === input.id ? {
-          ...item,
-          highQualityOutputUrl: enhancedDataUrl,
-          standardOutputUrl: standardUrl,
-          wasEnhanced: true,
-        } : item));
-        successCount += 1;
-      } catch (error) {
-        failureCount += 1;
-        console.error('一括高画質化失敗:', input.name, error);
-      } finally {
-        setBatchEnhanceState(prev => ({
-          ...prev,
-          completed: Math.min(prev.total, prev.completed + 1),
-        }));
-      }
-    }
-
-    setEnhancingFileId(null);
-    setBatchEnhanceState({
-      inProgress: false,
-      target: null,
-      completed: 0,
-      total: 0,
-    });
-    setMsg(
-      failureCount === 0
-        ? `${successCount}枚の高画質化が完了しました。`
-        : `${successCount}枚完了、${failureCount}枚失敗しました。`
-    );
-  };
-
-  /* ------------ ③ 全てダウンロード --------------- */
   const handleDownloadAll = async () => {
     const zip = new JSZip();
     const completedFiles = inputs.filter(input => input.status === 'completed' && input.outputUrl);
@@ -2666,62 +1971,58 @@ export default function BgRemoverMulti({
           }}
         />
       )}
-      {oversizedPromptItems.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setOversizedPromptItems([])} aria-hidden="true" />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-200 p-6">
-            <h3 className="text-lg font-bold text-gray-900">{oversizedPromptItems.length}枚の写真がそのままでは処理できません</h3>
-            <p className="text-sm text-gray-600 mt-2">
-              以下の写真は無料プランの上限より大きいため、処理方法を選んでください。
-            </p>
-            <ul className="mt-3 max-h-44 overflow-auto rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-2">
+      {oversizedDialogOpen && (
+        <dialog
+          ref={oversizedDialogRef}
+          aria-labelledby="oversized-dialog-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            setOversizedPromptItems([]);
+          }}
+          className="m-auto w-[calc(100%_-_2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl backdrop:bg-black/40"
+        >
+          <h3 id="oversized-dialog-title" className="text-lg font-bold text-gray-900">
+            {oversizedPromptItems.length}枚が無料プランの上限を超えています
+          </h3>
+          <p className="mt-2 text-sm text-gray-600">
+            無料プランは1枚{MAX_UPLOAD_MB}MiB・{FREE_MAX_MP}MPまでです。対象の画像を圧縮して続けられます。
+          </p>
+          <details className="mt-3 text-sm text-gray-600">
+            <summary className="cursor-pointer underline underline-offset-2">対象の画像を見る</summary>
+            <ul className="mt-2 max-h-40 space-y-2 overflow-auto rounded-lg bg-gray-50 p-3 text-xs">
               {oversizedPromptItems.map((item) => (
-                <li key={item.id} className="text-xs text-gray-700 leading-relaxed">
-                  <p className="font-semibold text-gray-900">{item.name}</p>
-                  {item.issues.map((issue) => (
-                    <p key={issue}>- {issue}</p>
-                  ))}
+                <li key={item.id}>
+                  <p className="break-all font-semibold">{item.name}</p>
+                  {item.issues.map((issue) => <p key={issue}>{issue}</p>)}
                 </li>
               ))}
             </ul>
-            <div className="mt-5 space-y-3">
-              {billingEnabled ? (
-                <button
-                  type="button"
-                  className="w-full inline-flex items-center justify-center px-4 py-3 rounded-xl font-semibold text-white bg-pro-orange hover:bg-orange-600 transition-colors shadow-sm"
-                  onClick={() => {
-                    console.info('[pro_original_chosen]', { count: oversizedPromptItems.length });
-                    setOversizedPromptItems([]);
-                    setMsg(null);
-                    goToProPurchase('oversized_modal');
-                  }}
-                >
-                  そのままキレイに処理する（Pro）
-                </button>
-              ) : (
-                <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                  現在、Proプランの新規お申し込みは一時停止しています。
-                </p>
+          </details>
+          <div className="mt-5 space-y-3">
+            <button
+              type="button"
+              autoFocus
+              className="w-full rounded-xl bg-primary px-4 py-3 font-bold text-white hover:opacity-90"
+              onClick={() => {
+                console.info('[free_compress_chosen]', { count: oversizedPromptItems.length });
+                setOversizedPromptItems([]);
+                void handleRemove(true);
+              }}
+            >
+              圧縮して無料で続ける
+            </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
+              <button type="button" className="rounded px-2 py-2 hover:bg-gray-100" onClick={() => setOversizedPromptItems([])}>
+                戻る
+              </button>
+              {billingEnabled && (
+                <a href="#pro" className="rounded px-2 py-2 underline underline-offset-2" onClick={() => setOversizedPromptItems([])}>
+                  Proの上限を見る
+                </a>
               )}
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  className="w-full inline-flex items-center justify-center px-4 py-3 rounded-xl font-semibold border border-gray-300 text-gray-800 hover:bg-gray-50"
-                  onClick={() => {
-                    console.info('[free_compress_chosen]', { count: oversizedPromptItems.length });
-                    setOversizedPromptItems([]);
-                    void handleRemove(true);
-                  }}
-                >
-                  自動で軽くして無料で処理する
-                </button>
-                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
-                  写真を自動で軽くするため、仕上がりが少し粗くなることがあります。
-                </p>
-              </div>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
       {busy && (
@@ -2756,11 +2057,6 @@ export default function BgRemoverMulti({
             <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 shadow-sm">
               <span className="material-symbols-outlined text-[15px] text-pro-orange">high_quality</span>
               高精度モード
-              <span className="rounded-full bg-pro-orange px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">Pro</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-200 bg-fuchsia-50 px-3 py-1.5 text-xs font-semibold text-fuchsia-700 shadow-sm">
-              <span className="material-symbols-outlined text-[15px] text-fuchsia-500">magic_button</span>
-              AI背景生成
               <span className="rounded-full bg-pro-orange px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">Pro</span>
             </span>
           </div>
@@ -2799,131 +2095,46 @@ export default function BgRemoverMulti({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => handleSelectProcessingMode('pro_high_precision')}
-              className={`relative p-4 sm:p-5 md:p-6 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start sm:items-center gap-3 sm:gap-5 md:gap-6 group ${selectedProcessingMode === 'pro_high_precision'
-                ? 'border-pro-orange bg-pro-orange/5 shadow-sm'
-                : 'border-slate-100 bg-white hover:border-pro-orange/30'
-                } ${!isPro ? 'opacity-90' : ''}`}
-            >
-              <div className={`w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${selectedProcessingMode === 'pro_high_precision' ? 'bg-white shadow-sm text-pro-orange' : 'bg-pro-orange/5 text-pro-orange'}`}>
-                <span className="material-symbols-outlined text-2xl sm:text-3xl md:text-4xl">high_quality</span>
-              </div>
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base sm:text-lg font-black text-slate-900">高精度</p>
-                  <span className="bg-pro-orange text-white text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest shadow-sm">プロ</span>
+            {isPro ? (
+              <button
+                type="button"
+                onClick={() => handleSelectProcessingMode('pro_high_precision')}
+                className={`relative p-4 sm:p-5 md:p-6 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start sm:items-center gap-3 sm:gap-5 md:gap-6 group ${selectedProcessingMode === 'pro_high_precision'
+                  ? 'border-pro-orange bg-pro-orange/5 shadow-sm'
+                  : 'border-slate-100 bg-white hover:border-pro-orange/30'
+                  }`}
+              >
+                <div className={`w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${selectedProcessingMode === 'pro_high_precision' ? 'bg-white shadow-sm text-pro-orange' : 'bg-pro-orange/5 text-pro-orange'}`}>
+                  <span className="material-symbols-outlined text-2xl sm:text-3xl md:text-4xl">high_quality</span>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">より高性能なAIで背景を切り抜きます</p>
-              </div>
-              {selectedProcessingMode === 'pro_high_precision' && (
-                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full border-[3px] sm:border-4 border-pro-orange bg-white flex items-center justify-center shadow-sm">
-                  <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-pro-orange"></div>
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-base sm:text-lg font-black text-slate-900">高精度</p>
+                    <span className="bg-pro-orange text-white text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest shadow-sm">プロ</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">より高性能なAIで背景を切り抜きます</p>
                 </div>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!isPro) {
-                  goToProPurchase('ai_bg_mode');
-                  trackAnalyticsEvent('pro_purchase_click_from_ai_bg', { feature: 'bg_generate_mode' });
-                  return;
-                }
-                handleSelectProcessingMode('ai_generate');
-                setBgMode('ai_generate');
-              }}
-              className={`relative p-4 sm:p-5 md:p-6 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start sm:items-center gap-3 sm:gap-5 md:gap-6 group ${selectedProcessingMode === 'ai_generate'
-                ? 'border-fuchsia-500 bg-fuchsia-50 shadow-sm'
-                : 'border-slate-100 bg-white hover:border-fuchsia-300'
-                } ${!isPro ? 'opacity-90' : ''}`}
-            >
-              <div className={`w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${selectedProcessingMode === 'ai_generate' ? 'bg-white shadow-sm text-fuchsia-500' : 'bg-fuchsia-50 text-fuchsia-500'}`}>
-                <span className="material-symbols-outlined text-2xl sm:text-3xl md:text-4xl">magic_button</span>
-              </div>
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-base sm:text-lg font-black text-slate-900">AI背景生成</p>
-                  <span className="bg-pro-orange text-white text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest shadow-sm">プロ</span>
-                </div>
-                <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">好きなスタイルで新しい背景を生成</p>
-              </div>
-              {selectedProcessingMode === 'ai_generate' && (
-                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full border-[3px] sm:border-4 border-fuchsia-500 bg-white flex items-center justify-center shadow-sm">
-                  <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-fuchsia-500"></div>
-                </div>
-              )}
-            </button>
-          </div>
-
-          {/* --- AIで背景を作る（詳細設定エリア） --- */}
-          {selectedProcessingMode === 'ai_generate' && (
-          <div ref={sectionAiPromptRef} className="mt-4 p-4 rounded-xl border border-fuchsia-200 bg-fuchsia-50/50 scroll-mt-24">
-            <div className="flex items-center justify-between mb-3">
-              <h4 className="text-sm font-semibold text-gray-800">
-                プロンプトを設定
-              </h4>
-              {isPro && premiumRemaining !== null && (
-                <span className="text-xs text-fuchsia-700 bg-white px-2 py-1 rounded-full border border-fuchsia-200 shadow-sm">
-                  残り {premiumRemaining} 回
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-gray-600 mb-3">好きなスタイルや場所を選ぶと、AIが自然な背景を作ります</p>
-
-            {/* プリセットボタン */}
-            <div className="flex flex-wrap gap-2 mb-3">
-              {aiBgPresets.map(preset => (
-                <button
-                  key={preset.key}
-                  onClick={() => {
-                    setAiBgPreset(preset.key);
-                    setBgMode('ai_generate');
-                    setSelectedTemplate(null);
-                    setCustomBgImage(null);
-                    setBlendEnabled(false);
-                  }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${aiBgPreset === preset.key
-                    ? 'bg-fuchsia-600 text-white shadow-md'
-                    : 'bg-white text-fuchsia-700 border border-fuchsia-200 hover:bg-fuchsia-100'
-                    }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-
-            {/* テキスト入力 */}
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="さらに詳しく（任意）例: 木のテーブルの上、窓際の光"
-                value={aiBgPrompt}
-                onChange={(e) => {
-                  setAiBgPrompt(e.target.value);
-                  if (e.target.value || aiBgPreset) {
-                    setBgMode('ai_generate');
-                    setSelectedTemplate(null);
-                    setCustomBgImage(null);
-                    setBlendEnabled(false);
-                  } else if (!aiBgPreset) {
-                    setBgMode('normal');
-                  }
-                }}
-                className="flex-1 px-3 py-2 text-sm border border-fuchsia-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-fuchsia-400 bg-white"
-                disabled={!isPro || busy}
-              />
-            </div>
-
-            {bgMode === 'ai_generate' && (
-              <p className="mt-2 text-xs text-fuchsia-600 font-medium">
-                ✓ 処理開始時にAIが背景を生成します（{inputs.filter(i => i.status === 'ready' || i.status === 'error').length}枚 × 1回消費）
+                {selectedProcessingMode === 'pro_high_precision' && (
+                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full border-[3px] sm:border-4 border-pro-orange bg-white flex items-center justify-center shadow-sm">
+                    <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-pro-orange"></div>
+                  </div>
+                )}
+              </button>
+            ) : (
+              <p className="px-1 text-sm text-slate-600">
+                高精度の背景透過はProで利用できます。
+                {billingEnabled && (
+                  <a
+                    href="#pro"
+                    onClick={() => trackAnalyticsEvent('pro_high_precision_click', { reason: 'pre_mode_selector', isPro })}
+                    className="ml-2 underline underline-offset-2"
+                  >
+                    料金・プランを見る
+                  </a>
+                )}
               </p>
             )}
           </div>
-          )}
         </div>
       )}
 
@@ -2952,7 +2163,6 @@ export default function BgRemoverMulti({
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
             {aspectRatios.map(ratio => {
-              const isFitSubjectDisabled = ratio.key === 'fit-subject' && aiBlendOrGenerateActive;
               const isActive = selectedRatio === ratio.key;
               const iconMap: Record<string, string> = {
                 '1:1': 'crop_square',
@@ -2975,22 +2185,14 @@ export default function BgRemoverMulti({
                 <button
                   key={ratio.key}
                   type="button"
-                  disabled={isFitSubjectDisabled}
-                  title={
-                    isFitSubjectDisabled
-                      ? 'AI背景生成・なじませるでは使えません。通常の背景除去では利用できます。'
-                      : undefined
-                  }
                   onClick={() => {
                     setSelectedRatio(ratio.key);
                     setTimeout(() => scrollToSectionWithHeaderOffset(sectionBgRef.current), 100);
                   }}
                   className={`flex flex-col items-center justify-center gap-1.5 sm:gap-2 px-2 py-4 sm:py-5 rounded-2xl border-2 text-xs sm:text-sm font-black shadow-sm transition-all ${
-                    isFitSubjectDisabled
-                      ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60'
-                      : isActive
-                        ? 'border-primary bg-primary text-white'
-                        : 'border-slate-100 bg-white hover:border-primary text-slate-700'
+                    isActive
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-slate-100 bg-white hover:border-primary text-slate-700'
                   }`}
                 >
                   <span className="material-symbols-outlined text-2xl sm:text-3xl">{iconName}</span>
@@ -2999,16 +2201,11 @@ export default function BgRemoverMulti({
               );
             })}
           </div>
-          {aiBlendOrGenerateActive && (
-            <p className="mt-3 text-xs text-slate-500 leading-relaxed">
-              AI背景生成・なじませるでは「被写体に合わせる」は使えません。通常の背景除去（テンプレ・単色など）では従来どおり選べます。
-            </p>
-          )}
         </div>
       )}
 
       {/* 背景テンプレート選択エリア */}
-      {inputs.length > 0 && selectedProcessingMode !== 'ai_generate' && (
+      {inputs.length > 0 && (
         <div ref={sectionBgRef} className="space-y-5 sm:space-y-6 pt-7 sm:pt-8">
           <div className="flex items-center justify-between mb-4 sm:mb-5">
             <h2 className="text-xl sm:text-2xl font-black flex items-center gap-3">
@@ -3026,10 +2223,6 @@ export default function BgRemoverMulti({
               onClick={() => {
                 setSelectedTemplate(null);
                 setCustomBgImage(null);
-                setBgMode('normal');
-                setAiBgPreset(null); setAiBgPrompt('');
-                setBlendEnabled(false);
-                setTimeout(() => scrollToSectionWithHeaderOffset(sectionBlendRef.current), 100);
               }}
               className={`group relative aspect-square rounded-2xl border-2 sm:border-4 flex flex-col items-center justify-center gap-2 p-3 sm:p-4 cursor-pointer overflow-hidden shadow-sm transition-all w-full ${!selectedTemplate ? 'border-primary bg-white shadow-primary/10' : 'border-slate-200/70 bg-slate-50 hover:bg-slate-100'}`}
             >
@@ -3042,7 +2235,6 @@ export default function BgRemoverMulti({
               onClick={() => {
                 if (!isPro) {
                   goToProPurchase('custom_bg_upload');
-                  trackAnalyticsEvent('pro_purchase_click_from_ai_bg', { feature: 'custom_bg' });
                   return;
                 }
                 customBgInputRef.current?.click();
@@ -3074,9 +2266,6 @@ export default function BgRemoverMulti({
               onClick={() => {
                 setSelectedTemplate(customColor);
                 setCustomBgImage(null);
-                setBgMode('normal');
-                setAiBgPreset(null); setAiBgPrompt('');
-                setTimeout(() => scrollToSectionWithHeaderOffset(sectionBlendRef.current), 100);
               }}
               className={`group relative aspect-square rounded-2xl border-2 sm:border-4 flex flex-col items-center justify-center gap-2 p-3 sm:p-4 cursor-pointer overflow-hidden transition-all w-full ${selectedTemplate === customColor ? 'border-primary ring-offset-2 ring-primary shadow-sm' : 'border-slate-200/70 bg-white hover:border-slate-300'}`}
               style={{ backgroundColor: customColor || '#f8fafc' }}
@@ -3088,9 +2277,6 @@ export default function BgRemoverMulti({
                   setCustomColor(e.target.value);
                   setSelectedTemplate(e.target.value);
                   setCustomBgImage(null);
-                  setBgMode('normal');
-                  setAiBgPreset(null); setAiBgPrompt('');
-                  setTimeout(() => scrollToSectionWithHeaderOffset(sectionBlendRef.current), 100);
                 }}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
                 id="color-picker"
@@ -3109,9 +2295,6 @@ export default function BgRemoverMulti({
                 onClick={() => {
                   setSelectedTemplate(template.src);
                   setCustomBgImage(null);
-                  setBgMode('normal');
-                  setAiBgPreset(null); setAiBgPrompt('');
-                  setTimeout(() => scrollToSectionWithHeaderOffset(sectionBlendRef.current), 100);
                 }}
                 className={`relative aspect-square rounded-2xl overflow-hidden cursor-pointer transition-transform w-full bg-white border-2 hover:scale-105 ${selectedTemplate === template.src ? 'border-primary shadow-lg shadow-primary/20 scale-105 z-10 ring-2 sm:ring-4 ring-primary/20' : 'border-slate-100'}`}
               >
@@ -3123,66 +2306,6 @@ export default function BgRemoverMulti({
               </div>
             ))}
           </div>
-
-          {/* --- 自然になじませる トグルスイッチ（高度な設定） --- */}
-          {(selectedProcessingMode as string) !== 'ai_generate' && (
-            <div ref={sectionBlendRef} className="bg-white rounded-2xl sm:rounded-[2.5rem] border-2 border-slate-100 p-4 sm:p-6 md:p-8 shadow-sm mt-6 sm:mt-8 transition-all">
-              <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
-                <span className="material-symbols-outlined text-2xl sm:text-3xl text-slate-400">settings</span>
-                <h3 className="text-sm font-black uppercase tracking-[0.2em] text-slate-400">高度な設定</h3>
-              </div>
-              <div className="flex flex-col min-[520px]:flex-row min-[520px]:items-center justify-between gap-5">
-                <div className="flex flex-col min-[520px]:flex-row min-[520px]:items-center gap-4 sm:gap-6">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-pro-orange/5 flex items-center justify-center text-pro-orange shrink-0">
-                    <span className="material-symbols-outlined text-3xl sm:text-4xl">flare</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-black text-lg sm:text-xl text-slate-900 flex flex-wrap items-center gap-2">
-                      ナチュラルブレンド
-                      {!isPro && <span className="bg-pro-orange text-white text-[10px] px-2 py-0.5 rounded-full font-black uppercase shadow-sm">プロ</span>}
-                    </span>
-                    <span className="text-sm text-slate-500 font-medium">選んだ背景に合わせて影や明るさをAIが自動調整します</span>
-
-                    {/* 背景が選択されていない時の警告 */}
-                    {!selectedTemplate && bgMode === 'normal' && (
-                      <span className="text-xs text-amber-500 font-bold mt-1">※先に背景（カラーや画像）を選んでください</span>
-                    )}
-
-                    {/* Pro利用時の消費表示 */}
-                    {isPro && premiumRemaining !== null && blendEnabled && (
-                      <span className="text-xs text-pro-orange font-bold mt-1">
-                        ✓ {inputs.filter(i => i.status === 'ready' || i.status === 'error').length}枚 × 1回消費
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <label className={`relative inline-flex items-center scale-110 sm:scale-125 shrink-0 self-start min-[520px]:self-center ${selectedTemplate && bgMode === 'normal' ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
-                  <input
-                    type="checkbox"
-                    checked={blendEnabled}
-                    onChange={(e) => {
-                      if (!selectedTemplate || bgMode !== 'normal') return;
-                      if (!isPro) {
-                        goToProPurchase('ai_bg_blend');
-                        trackAnalyticsEvent('pro_purchase_click_from_ai_bg', { feature: 'bg_blend' });
-                        return;
-                      }
-                      setBlendEnabled(e.target.checked);
-                    }}
-                    disabled={!selectedTemplate && bgMode === 'normal'}
-                    className="sr-only peer"
-                  />
-                  <div className="w-14 h-7 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-pro-orange"></div>
-                </label>
-              </div>
-            </div>
-          )}
-
-          {/* AIエラー表示 */}
-          {aiBgError && (
-            <p className="mt-2 text-xs text-red-600 bg-red-50 p-2 rounded-lg">{aiBgError}</p>
-          )}
         </div>
       )}
 
@@ -3346,7 +2469,7 @@ export default function BgRemoverMulti({
                                   <div className="w-1 h-1 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '100ms' }}></div>
                                   <div className="w-1 h-1 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '200ms' }}></div>
                                 </div>
-                                AI背景除去中...
+                                背景透過中...
                               </span>
                             )}
                             {input.status === 'completed' && (
@@ -3419,124 +2542,16 @@ export default function BgRemoverMulti({
                     {/* ボタンエリア - スマホでは下に配置 */}
                     {(input.outputUrl && input.status === 'completed') || input.status === 'error' ? (
                       <div className={`mt-4 pt-3 border-t ${input.status === 'completed' ? 'border-emerald-200/60' : 'border-red-200/60'}`}>
-                        {input.outputUrl && input.status === 'completed' && isPro && (
-                          <div className="mb-3 rounded-xl border p-3 border-purple-200 bg-purple-50">
-                            <p className="text-sm font-semibold text-gray-900">
-                              {input.lastProcessingMode === 'pro_high_precision' ? '高画質化（拡大）' : 'Pro機能'}
-                            </p>
-                            <p className="text-xs text-gray-600 mt-1">
-                              {input.lastProcessingMode === 'pro_high_precision'
-                                ? '画像を拡大して高解像度にできます。サイズを選んでから実行してください。'
-                                : '高精度で再処理したあと、高画質化（拡大）もできます。'}
-                            </p>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              <>
-                                {input.lastProcessingMode !== 'pro_high_precision' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => { void handleRemakeWithOriginal(input, 'edge_cleanup'); }}
-                                    disabled={batchEnhanceState.inProgress || enhancingFileId === input.id}
-                                    className="inline-flex items-center justify-center px-3 py-2 rounded-lg text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-60"
-                                  >
-                                    {enhancingFileId === input.id ? '再処理中…' : '高精度で再処理'}
-                                  </button>
-                                )}
-                                {enhancingFileId === input.id && pendingEnhance?.fileId !== input.id && (
-                                  <div className="flex items-center gap-2 w-full py-1">
-                                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-purple-600 border-t-transparent" />
-                                    <span className="text-xs text-purple-700 font-medium">高画質化処理中…</span>
-                                  </div>
-                                )}
-                                {input.wasEnhanced && enhancingFileId !== input.id && (
-                                  <div className="flex items-center gap-1.5 w-full py-1 px-2 rounded-md bg-green-50 border border-green-200">
-                                    <svg className="w-4 h-4 text-green-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                                    </svg>
-                                    <span className="text-xs text-green-700 font-medium">高画質化完了</span>
-                                  </div>
-                                )}
-                                {enhancingFileId !== input.id && (
-                                  <>
-                                    {input.outputWidth && input.outputHeight && (
-                                      <p className="text-xs text-gray-500">現在のサイズ: {input.outputWidth}×{input.outputHeight}px</p>
-                                    )}
-                                    <div className="flex w-full sm:w-auto rounded-lg border border-purple-200 overflow-hidden">
-                                      {(['1k', '2k', '4k'] as EnhanceTarget[]).map((target) => {
-                                        const targetPx = toEnhanceLongSide(target);
-                                        const alreadyLargeEnough = (input.outputLongSide ?? 0) >= targetPx;
-                                        const isSelected = pendingEnhance?.fileId === input.id && pendingEnhance.target === target;
-                                        const afterDims = (input.outputWidth && input.outputHeight)
-                                          ? computeUpscaledDimensions(input.outputWidth, input.outputHeight, target)
-                                          : null;
-                                        const titleText = alreadyLargeEnough
-                                          ? `既に${target.toUpperCase()}以上のサイズです`
-                                          : afterDims
-                                            ? `${afterDims.width}×${afterDims.height}px に高画質化（拡大）`
-                                            : `${target.toUpperCase()}に高画質化（拡大）`;
-                                        return (
-                                          <button
-                                            key={target}
-                                            type="button"
-                                            onClick={() => {
-                                              if (isSelected) {
-                                                setPendingEnhance(null);
-                                              } else {
-                                                setPendingEnhance({ fileId: input.id, target });
-                                              }
-                                            }}
-                                            disabled={batchEnhanceState.inProgress || alreadyLargeEnough}
-                                            title={titleText}
-                                            className={`flex-1 sm:flex-none px-3 py-2 text-sm font-medium border-r last:border-r-0 border-purple-200 transition-colors ${isSelected
-                                              ? 'bg-purple-600 text-white'
-                                              : alreadyLargeEnough
-                                                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                                                : 'bg-white text-purple-700 hover:bg-purple-100'
-                                              } disabled:opacity-60`}
-                                          >
-                                            {target === '1k' ? '1K' : target === '2k' ? '2K' : '4K'}
-                                            {alreadyLargeEnough && ' ✓'}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                    {pendingEnhance?.fileId === input.id && (() => {
-                                      const cur = { w: input.outputWidth ?? 0, h: input.outputHeight ?? 0 };
-                                      const after = computeUpscaledDimensions(cur.w, cur.h, pendingEnhance.target);
-                                      return (
-                                        <div className="flex flex-col gap-1.5">
-                                          <p className="text-xs text-gray-600">
-                                            <span className="font-medium">{cur.w}×{cur.h}</span>
-                                            <span className="mx-1.5 text-purple-400">→</span>
-                                            <span className="font-bold text-purple-700">{after.width}×{after.height}</span>
-                                          </p>
-                                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                const t = pendingEnhance.target;
-                                                setPendingEnhance(null);
-                                                void handleEnhanceForFile(input, t);
-                                              }}
-                                              className="inline-flex items-center justify-center px-3 py-2 rounded-lg text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700"
-                                            >
-                                              {pendingEnhance.target.toUpperCase()}に高画質化を実行
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => setPendingEnhance(null)}
-                                              className="text-xs text-gray-500 hover:text-gray-700"
-                                            >
-                                              キャンセル
-                                            </button>
-                                          </div>
-                                        </div>
-                                      );
-                                    })()}
-                                  </>
-                                )}
-                              </>
-                            </div>
-                          </div>
+                        {input.outputUrl && input.status === 'completed' && isPro && input.lastProcessingMode !== 'pro_high_precision' && (
+                          <PrimaryButton
+                            onClick={() => { void handleRemakeWithOriginal(input, 'edge_cleanup'); }}
+                            disabled={processingModalOpen}
+                            variant="outline"
+                            size="sm"
+                            className="mb-3 w-full sm:w-auto"
+                          >
+                            高精度で再処理
+                          </PrimaryButton>
                         )}
                         {input.outputUrl && input.status === 'completed' && (
                           <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
@@ -3574,7 +2589,7 @@ export default function BgRemoverMulti({
                                   );
                                 }}
                               >
-                                  {input.wasEnhanced ? '高画質化して保存' : '保存'}
+                                  保存
                               </PrimaryButton>
                             )}
                             {input.refinementAvailable && input.transparentOutputUrl && (input.processedSourceUrl || input.previewUrl) && (
@@ -3644,49 +2659,6 @@ export default function BgRemoverMulti({
         </div>
       )}
 
-      {/* Pro アップセルバナー（結果表示後、CTAの前） */}
-      {billingEnabled && hasCompletedResults && !isPro && (
-        <div className="w-[90%] mx-auto relative overflow-hidden rounded-2xl border border-orange-200/60 bg-gradient-to-br from-orange-50/80 via-white/60 to-amber-50/70 backdrop-blur-xl shadow-lg shadow-orange-100/40 group">
-          {/* 背景の装飾 - 右奥の光 */}
-          <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-[var(--color-pro-orange)]/10 blur-2xl pointer-events-none" />
-
-          <div className="flex flex-col sm:flex-row items-center gap-4 p-4 sm:p-5">
-            {/* 左: アイコン + テキスト */}
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="min-w-0">
-                <p className="text-sm font-black text-gray-900 leading-tight">Proならもっときれいに<br />仕上がります</p>
-                <p className="text-[11px] text-gray-500 mt-0.5 font-medium">月額780円で<br />高精度＋プレミアムAIが使えます</p>
-              </div>
-            </div>
-
-            {/* 中央: 特徴チップ（md以上で表示） */}
-            <div className="hidden md:flex flex-col items-center gap-2 flex-shrink-0">
-              {[
-                { icon: 'auto_awesome', label: '高精度透過' },
-                { icon: 'hd', label: '4K高画質化' },
-                { icon: 'high_quality', label: '元画質維持' },
-              ].map(({ icon, label }) => (
-                <span key={label} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-100/80 border border-orange-200 text-[11px] font-semibold text-orange-800">
-                  <span className="material-symbols-outlined text-[13px] text-[var(--color-pro-orange)]">{icon}</span>
-                  {label}
-                </span>
-              ))}
-            </div>
-
-            {/* 右: ボタン */}
-            <button
-              type="button"
-              onClick={() => goToProPurchase('result_upsell_top')}
-              className="flex-1 relative overflow-hidden px-5 py-5 rounded-xl bg-pro-orange font-bold text-sm text-white shadow-md shadow-orange-300/40 hover:shadow-orange-400/50 hover:scale-[1.03] active:scale-[0.97] transition-all duration-200"
-            >
-              {/* shimmerアニメーション */}
-              <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out pointer-events-none" />
-              Proを購入する
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* 背景除去・一括ダウンロードボタン */}
       <div ref={ctaRef} className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
         {inputs.length > 0 && inputs.some(i => i.status === 'ready' || i.status === 'error') && !busy && (
@@ -3695,12 +2667,7 @@ export default function BgRemoverMulti({
               onClick={() => {
                 void handleRemove();
               }}
-              disabled={busy || inputs.filter(i => i.status === 'ready').length === 0 || aiBgPromptIncomplete}
-              title={
-                aiBgPromptIncomplete
-                  ? 'プリセットを選ぶか、プロンプト欄にイメージを入力してください'
-                  : undefined
-              }
+              disabled={busy || inputs.filter(i => i.status === 'ready').length === 0}
               className="w-full sm:w-auto"
             >
               {busy ? (
@@ -3710,16 +2677,11 @@ export default function BgRemoverMulti({
                 </span>
               ) : (
                 <>
-                  <span className="sm:hidden">{selectedProcessingMode === 'ai_generate' || selectedTemplate ? '背景を合成する' : '背景を透過する'}</span>
-                  <span className="hidden sm:inline">{`選択した画像（${inputs.filter(i => i.status === 'ready').length}枚）の${selectedProcessingMode === 'ai_generate' || selectedTemplate ? '背景を合成する' : '背景を透過する'}`}</span>
+                  <span className="sm:hidden">{selectedTemplate ? '背景を合成する' : '背景を透過する'}</span>
+                  <span className="hidden sm:inline">{`選択した画像（${inputs.filter(i => i.status === 'ready').length}枚）の${selectedTemplate ? '背景を合成する' : '背景を透過する'}`}</span>
                 </>
               )}
             </PrimaryButton>
-            {aiBgPromptIncomplete && (
-              <p className="text-xs text-amber-800 text-center font-medium leading-snug px-1" role="status">
-                上の「プロンプトを設定」でプリセットを選ぶか、イメージを入力してから押してください。
-              </p>
-            )}
           </div>
         )}
 
@@ -3749,101 +2711,14 @@ export default function BgRemoverMulti({
         {hasCompletedResults && (
           <>
             <div ref={resultsFocusRef} tabIndex={-1} aria-label="処理結果">
-              {!busy && !imageProcessing && !enhancingFileId && !batchEnhanceState.inProgress && <UsageSurvey survey={survey} placement="result" />}
+              {!busy && !imageProcessing && !reprocessingFileId && <UsageSurvey survey={survey} placement="result" />}
             </div>
             {inputs.filter(input => input.status === 'completed').length > 1 && (
-              <>
-                {isPro && !batchEnhanceState.inProgress && (
-                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full">
-                    <span className="text-xs text-gray-600 font-medium">一括高画質化（拡大）:</span>
-                    <div className="flex w-full sm:w-auto rounded-lg border border-purple-200 overflow-hidden">
-                      {(['1k', '2k', '4k'] as EnhanceTarget[]).map((target) => {
-                        const targetPx = toEnhanceLongSide(target);
-                        const eligibleCount = inputs.filter(
-                          i => i.status === 'completed' && (i.highQualityOutputUrl || i.outputUrl) && (i.outputLongSide ?? 0) < targetPx
-                        ).length;
-                        const isSelected = pendingBatchTarget === target;
-                        return (
-                          <button
-                            key={`batch-${target}`}
-                            type="button"
-                            onClick={() => setPendingBatchTarget(isSelected ? null : target)}
-                            disabled={busy || eligibleCount === 0}
-                            title={eligibleCount === 0 ? `全画像が既に${target.toUpperCase()}以上です` : `${eligibleCount}枚を${target.toUpperCase()}に高画質化（拡大）`}
-                            className={`flex-1 sm:flex-none px-3 py-2 text-sm font-semibold border-r last:border-r-0 border-purple-200 transition-colors ${isSelected
-                              ? 'bg-purple-600 text-white'
-                              : eligibleCount === 0
-                                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                                : 'bg-white text-purple-700 hover:bg-purple-50'
-                              } disabled:opacity-60`}
-                          >
-                            {target === '1k' ? '1K' : target === '2k' ? '2K' : '4K'}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {pendingBatchTarget && (() => {
-                      const targetPx = toEnhanceLongSide(pendingBatchTarget);
-                      const eligible = inputs.filter(
-                        i => i.status === 'completed' && (i.highQualityOutputUrl || i.outputUrl) && (i.outputLongSide ?? 0) < targetPx
-                      );
-                      return (
-                        <div className="flex flex-col gap-2">
-                          <p className="text-xs text-gray-500">
-                            {eligible.length}枚が対象（長辺 {targetPx}px へ拡大）
-                          </p>
-                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => { void handleBatchEnhance(pendingBatchTarget); }}
-                              className="inline-flex items-center justify-center px-3 py-2 rounded-lg text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700"
-                            >
-                              {eligible.length}枚を{pendingBatchTarget.toUpperCase()}に高画質化を実行
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPendingBatchTarget(null)}
-                              className="text-xs text-gray-500 hover:text-gray-700"
-                            >
-                              キャンセル
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-                {(() => {
-                  const enhancedByTarget = inputs
-                    .filter(i => i.status === 'completed' && i.wasEnhanced && (i.outputLongSide ?? 0) >= 1024)
-                    .reduce<Record<EnhanceTarget, number>>(
-                      (acc, i) => {
-                        const long = i.outputLongSide ?? 0;
-                        if (long >= toEnhanceLongSide('4k')) acc['4k'] = (acc['4k'] ?? 0) + 1;
-                        else if (long >= toEnhanceLongSide('2k')) acc['2k'] = (acc['2k'] ?? 0) + 1;
-                        else if (long >= toEnhanceLongSide('1k')) acc['1k'] = (acc['1k'] ?? 0) + 1;
-                        return acc;
-                      },
-                      { '1k': 0, '2k': 0, '4k': 0 }
-                    );
-                  const parts = (['4k', '2k', '1k'] as const)
-                    .filter(t => enhancedByTarget[t] > 0)
-                    .map(t => `${enhancedByTarget[t]}枚を${t.toUpperCase()}`);
-                  const upscaleSummary = parts.length > 0 ? parts.join('、') + 'に高画質化済み' : null;
-                  return (
-                    <div className="flex w-full flex-col items-center gap-1">
-                      {upscaleSummary && (
-                        <p className="text-sm text-gray-600">
-                          {upscaleSummary}
-                        </p>
-                      )}
-                      <PrimaryButton onClick={handleDownloadAll} disabled={busy || batchEnhanceState.inProgress} variant="primary" className="w-full">
-                        すべてダウンロード (.zip)
-                      </PrimaryButton>
-                    </div>
-                  );
-                })()}
-              </>
+                <div className="flex w-full flex-col items-center gap-1">
+                  <PrimaryButton onClick={handleDownloadAll} disabled={processingModalOpen} variant="primary" className="w-full">
+                    すべてダウンロード (.zip)
+                  </PrimaryButton>
+                </div>
             )}
           </>
         )}
@@ -3865,9 +2740,9 @@ export default function BgRemoverMulti({
         )
       }
 
-      {/* 処理中・高画質化中モーダル */}
+      {/* 処理中モーダル */}
       {
-        (busy || enhancingFileId || batchEnhanceState.inProgress) && typeof document !== 'undefined' && createPortal(
+        processingModalOpen && typeof document !== 'undefined' && createPortal(
           <div className="fixed inset-0 z-[9999] flex items-center justify-center px-4" role="dialog" aria-modal="true" aria-labelledby="processing-modal-title">
             <div
               className="fixed inset-0 bg-black/40"
@@ -3921,7 +2796,7 @@ export default function BgRemoverMulti({
                             return (uploadingCount > 0 || processingCount > 0) ? (
                               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-slate-400 leading-relaxed font-medium pt-1">
                                 {uploadingCount > 0 && <span className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />アップロード中: {uploadingCount}枚</span>}
-                                {processingCount > 0 && <span className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />AI背景処理中: {processingCount}枚</span>}
+                                {processingCount > 0 && <span className="flex items-center gap-1.5"><div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />背景透過中: {processingCount}枚</span>}
                               </div>
                             ) : null;
                           })()}
@@ -3941,81 +2816,17 @@ export default function BgRemoverMulti({
                     処理をキャンセル
                   </button>}
                 </div>
-              ) : batchEnhanceState.inProgress ? (
+              ) : (
                 <div className="flex flex-col items-center">
-                  <h2 id="processing-modal-title" className="text-xl font-bold text-gray-900 mb-2 text-center">
-                    一括高画質化を実行中
+                  <h2 id="processing-modal-title" className="mb-4 text-center text-xl font-bold text-gray-900">
+                    高精度で再処理しています
                   </h2>
-                  <p className="text-sm text-slate-500 mb-8 text-center">
-                    画像の解像度を{batchEnhanceState.target?.toUpperCase()}に拡大中...
+                  <div aria-hidden="true" className="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-slate-100 border-t-primary" />
+                  <p className="max-w-full truncate text-sm text-slate-600">
+                    {inputs.find(input => input.id === reprocessingFileId)?.name}
                   </p>
-
-                  <div className="relative w-24 h-24 mb-8">
-                    <div className="absolute inset-0 border-4 border-slate-100 rounded-full" />
-                    <div className="absolute inset-0 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-lg font-black text-purple-600">
-                        {batchEnhanceState.total > 0 ? Math.round((batchEnhanceState.completed / batchEnhanceState.total) * 100) : 0}%
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="w-full space-y-3">
-                    <div className="flex justify-between text-xs font-medium text-slate-500">
-                      <span>拡大処理</span>
-                      <span>{batchEnhanceState.completed} / {batchEnhanceState.total} 枚完了</span>
-                    </div>
-                    <div className="w-full bg-purple-50 rounded-full h-2.5 overflow-hidden">
-                      <div
-                        className="bg-gradient-to-r from-purple-600 to-indigo-500 h-full rounded-full transition-all duration-500 ease-out shadow-[0_0_8px_rgba(147,51,234,0.3)]"
-                        style={{
-                          width: `${batchEnhanceState.total > 0
-                            ? Math.round((batchEnhanceState.completed / batchEnhanceState.total) * 100)
-                            : 0}%`
-                        }}
-                      />
-                    </div>
-                  </div>
                 </div>
-              ) : enhancingFileId ? (
-                (() => {
-                  const enhancingInput = inputs.find(i => i.id === enhancingFileId);
-                  return (
-                    <div className="flex flex-col items-center">
-                      <h2 id="processing-modal-title" className="text-xl font-bold text-gray-900 mb-6 text-center">
-                        高画質化（拡大）中
-                      </h2>
-                      <div className="relative w-24 h-24 mb-8">
-                        <div className="absolute inset-0 border-4 border-slate-100 rounded-full" />
-                        <div className="absolute inset-0 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="text-lg font-black text-purple-600">{enhanceProgress}%</span>
-                        </div>
-                      </div>
-
-                      <div className="w-full space-y-3 mb-6">
-                        <div className="flex justify-between text-xs font-medium text-slate-500">
-                          <span>高画質化</span>
-                          <span>{enhanceProgress}%</span>
-                        </div>
-                        <div className="w-full bg-purple-50 rounded-full h-2.5 overflow-hidden">
-                          <div
-                            className="bg-gradient-to-r from-purple-600 to-indigo-500 h-full rounded-full transition-all duration-500 ease-out shadow-[0_0_8px_rgba(147,51,234,0.3)]"
-                            style={{ width: `${enhanceProgress}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <p className="text-sm font-bold text-gray-800 text-center mb-1 max-w-full truncate px-4">
-                        {enhancingInput ? enhancingInput.name : '処理中...'}
-                      </p>
-                      <p className="text-xs text-slate-500 text-center">
-                        解像度を高めてディテールを復元しています
-                      </p>
-                    </div>
-                  );
-                })()
-              ) : null}
+              )}
             </div>
           </div>,
           document.body
@@ -4043,9 +2854,9 @@ export default function BgRemoverMulti({
 
       {/* スティッキーCTA（元のCTAが画面外のときのみ表示） */}
       {
-        !isCtaVisible && inputs.length > 0 && !busy && (
+        !isCtaVisible && inputs.length > 0 && !processingModalOpen && (
           inputs.some(i => i.status === 'ready') || hasCompletedResults
-        ) && (
+        ) && !oversizedDialogOpen && (
           <div className="fixed left-3 right-3 bottom-3 sm:left-auto sm:right-8 sm:bottom-8 z-[100] flex flex-col items-stretch sm:items-end gap-2 sm:gap-3 pointer-events-none">
             {inputs.some(i => i.status === 'ready') && (
               <>
@@ -4055,17 +2866,8 @@ export default function BgRemoverMulti({
                     onClick={() => scrollToSectionWithHeaderOffset(sectionModeRef.current)}
                     className="px-3 py-1.5 sm:px-4 sm:py-1.5 rounded-full bg-white/90 backdrop-blur border border-slate-200 text-slate-600 text-[10px] sm:text-xs font-bold shadow-sm cursor-pointer hover:bg-slate-50 transition-colors"
                   >
-                    仕上：{selectedProcessingMode === 'standard' ? '標準' : selectedProcessingMode === 'pro_high_precision' ? '高精度' : 'AI生成'}
+                    仕上：{selectedProcessingMode === 'pro_high_precision' ? '高精度' : '標準'}
                   </button>
-                  {selectedProcessingMode === 'ai_generate' && (
-                    <button
-                      type="button"
-                      onClick={() => scrollToSectionWithHeaderOffset(sectionAiPromptRef.current)}
-                      className="px-3 py-1.5 sm:px-4 sm:py-1.5 rounded-full bg-fuchsia-50/90 backdrop-blur border border-fuchsia-200 text-fuchsia-800 text-[10px] sm:text-xs font-bold shadow-sm cursor-pointer hover:bg-fuchsia-100 transition-colors"
-                    >
-                      プロンプト
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() => scrollToSectionWithHeaderOffset(sectionSizeRef.current)}
@@ -4079,7 +2881,6 @@ export default function BgRemoverMulti({
                     className="px-3 py-1.5 sm:px-4 sm:py-1.5 rounded-full bg-white/90 backdrop-blur border border-slate-200 text-slate-600 text-[10px] sm:text-xs font-bold shadow-sm cursor-pointer hover:bg-slate-50 transition-colors"
                   >
                     背景：{(() => {
-                      if (selectedProcessingMode === 'ai_generate') return 'AI生成';
                       let baseName = '透過';
                       if (selectedTemplate) {
                         const t = templates.find(temp => temp.src === selectedTemplate);
@@ -4087,7 +2888,7 @@ export default function BgRemoverMulti({
                         else if (selectedTemplate.startsWith('data:image/')) baseName = 'カスタム画像';
                         else baseName = 'カスタム色';
                       }
-                      return blendEnabled ? `${baseName} (なじむ)` : baseName;
+                      return baseName;
                     })()}
                   </button>
                   <button
@@ -4101,20 +2902,15 @@ export default function BgRemoverMulti({
                 {!hasCompletedResults && (
                   <button
                     onClick={() => void handleRemove()}
-                    disabled={inputs.filter(i => i.status === 'ready').length === 0 || aiBgPromptIncomplete}
-                    title={
-                      aiBgPromptIncomplete
-                        ? 'プリセットを選ぶか、プロンプト欄にイメージを入力してください'
-                        : undefined
-                    }
+                    disabled={inputs.filter(i => i.status === 'ready').length === 0}
                     className="pointer-events-auto flex flex-col sm:flex-row items-center justify-center bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-5 py-3.5 sm:px-10 sm:py-5 rounded-2xl shadow-xl transition-all transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed group w-full sm:w-auto"
                   >
                     <span className="sm:hidden text-[11px] font-medium text-blue-100 mb-0.5">
                       {inputs.filter(i => i.status === 'ready').length}枚を選択中
                     </span>
                     <span className="text-base sm:text-xl font-black">
-                      <span className="sm:hidden">{selectedProcessingMode === 'ai_generate' || selectedTemplate ? '背景を合成する' : '背景を透過する'}</span>
-                      <span className="hidden sm:inline">選択した画像（{inputs.filter(i => i.status === 'ready').length}枚）の{selectedProcessingMode === 'ai_generate' || selectedTemplate ? '背景を合成する' : '背景を透過する'}</span>
+                      <span className="sm:hidden">{selectedTemplate ? '背景を合成する' : '背景を透過する'}</span>
+                      <span className="hidden sm:inline">選択した画像（{inputs.filter(i => i.status === 'ready').length}枚）の{selectedTemplate ? '背景を合成する' : '背景を透過する'}</span>
                     </span>
                   </button>
                 )}
@@ -4123,89 +2919,7 @@ export default function BgRemoverMulti({
             {!inputs.some(i => i.status === 'ready') && hasCompletedResults && (
               <>
                 <div className="pointer-events-auto w-full sm:w-auto bg-white/90 backdrop-blur-md p-3 sm:p-4 rounded-2xl shadow-xl border border-gray-200">
-
-                  {(() => {
-                    const enhancedByTarget = inputs
-                      .filter(i => i.status === 'completed' && i.wasEnhanced && (i.outputLongSide ?? 0) >= 1024)
-                      .reduce<Record<EnhanceTarget, number>>(
-                        (acc, i) => {
-                          const long = i.outputLongSide ?? 0;
-                          if (long >= toEnhanceLongSide('4k')) acc['4k'] = (acc['4k'] ?? 0) + 1;
-                          else if (long >= toEnhanceLongSide('2k')) acc['2k'] = (acc['2k'] ?? 0) + 1;
-                          else if (long >= toEnhanceLongSide('1k')) acc['1k'] = (acc['1k'] ?? 0) + 1;
-                          return acc;
-                        },
-                        { '1k': 0, '2k': 0, '4k': 0 }
-                      );
-                    const parts = (['4k', '2k', '1k'] as const)
-                      .filter(t => enhancedByTarget[t] > 0)
-                      .map(t => `${enhancedByTarget[t]}枚を${t.toUpperCase()}`);
-                    const upscaleSummary = parts.length > 0 ? parts.join('、') + 'に高画質化済み' : null;
-                    return upscaleSummary ? (
-                      <p className="text-center text-[11px] font-medium text-gray-600">
-                        {upscaleSummary}
-                      </p>
-                    ) : null;
-                  })()}
-                  {isPro && !batchEnhanceState.inProgress && (
-                    <div className="rounded-lg border border-purple-200 bg-purple-50/70 p-2.5 space-y-2">
-                      <p className="text-[11px] font-semibold text-purple-700">一括高画質化（Pro）</p>
-                      <div className="inline-flex w-full rounded-lg border border-purple-200 overflow-hidden">
-                        {(['1k', '2k', '4k'] as EnhanceTarget[]).map((target) => {
-                          const targetPx = toEnhanceLongSide(target);
-                          const eligibleCount = inputs.filter(
-                            i => i.status === 'completed' && (i.highQualityOutputUrl || i.outputUrl) && (i.outputLongSide ?? 0) < targetPx
-                          ).length;
-                          const isSelected = pendingBatchTarget === target;
-                          return (
-                            <button
-                              key={`sticky-batch-${target}`}
-                              type="button"
-                              onClick={() => setPendingBatchTarget(isSelected ? null : target)}
-                              disabled={busy || eligibleCount === 0}
-                              className={`flex-1 px-2 py-1.5 text-xs font-semibold border-r last:border-r-0 border-purple-200 transition-colors ${isSelected
-                                ? 'bg-purple-600 text-white'
-                                : eligibleCount === 0
-                                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                                  : 'bg-white text-purple-700 hover:bg-purple-100'
-                                }`}
-                            >
-                              {target === '1k' ? '1K' : target === '2k' ? '2K' : '4K'}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {pendingBatchTarget && (() => {
-                        const targetPx = toEnhanceLongSide(pendingBatchTarget);
-                        const eligible = inputs.filter(
-                          i => i.status === 'completed' && (i.highQualityOutputUrl || i.outputUrl) && (i.outputLongSide ?? 0) < targetPx
-                        );
-                        if (eligible.length === 0) return null;
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => { void handleBatchEnhance(pendingBatchTarget); }}
-                            className="w-full inline-flex items-center justify-center px-3 py-2 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700"
-                          >
-                            {eligible.length}枚を{pendingBatchTarget.toUpperCase()}に高画質化
-                          </button>
-                        );
-                      })()}
-                    </div>
-                  )}
-                  {!isPro && billingEnabled && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 mb-2">
-                      <p className="text-[11px] text-amber-700 mb-2">Proなら高画質化（拡大）、高精度モードが使えます</p>
-                      <button
-                        type="button"
-                        onClick={() => goToProPurchase('sticky_download_upsell')}
-                        className="w-full inline-flex items-center justify-center px-3 py-2 rounded-lg text-xs font-semibold text-white bg-pro-orange hover:bg-orange-600"
-                      >
-                        Proで高画質化する
-                      </button>
-                    </div>
-                  )}
-                  <PrimaryButton onClick={handleDownloadAll} disabled={batchEnhanceState.inProgress} variant="primary" className="w-full">
+                  <PrimaryButton onClick={handleDownloadAll} disabled={processingModalOpen} variant="primary" className="w-full">
                     すべてダウンロード (.zip)
                   </PrimaryButton>
                 </div>

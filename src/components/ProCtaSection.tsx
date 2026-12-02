@@ -4,10 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import GuestProPurchase from './GuestProPurchase';
 import PricingTable from './PricingTable';
-import PricingModal from './PricingModal';
-import PremiumFeatures from './PremiumFeatures';
 
-const proHighlights = ['EC商品画像', '大量処理', '高画質出力', '広告なし'];
+const proHighlights = ['EC商品画像', '大量処理', '高精度透過', '広告なし'];
 
 type ProCtaSectionProps = {
   isLoggedIn: boolean;
@@ -16,14 +14,7 @@ type ProCtaSectionProps = {
 };
 
 export default function ProCtaSection({ isLoggedIn, isPro = false, billingEnabled = true }: ProCtaSectionProps) {
-  const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [guestPurchaseOpen, setGuestPurchaseOpen] = useState(false);
-
-  const handlePurchaseFromPricingModal = () => {
-    setPricingModalOpen(false);
-    setGuestPurchaseOpen(true);
-  };
-
   return (
     <>
       <div id="pro" className="mb-12 scroll-mt-28">
@@ -36,7 +27,7 @@ export default function ProCtaSection({ isLoggedIn, isPro = false, billingEnable
               EC商品画像や大量処理に向くProプラン
             </h2>
             <p className="text-gray-600 max-w-3xl mx-auto text-sm md:text-base leading-relaxed">
-              無料でも背景透過と一括保存はすぐ使えます。毎日の業務で大量処理したい、より高画質で出力したい、
+              無料でも背景透過と一括保存はすぐ使えます。毎日の業務で大量処理したい、輪郭を高精度に切り抜きたい、
               広告なしで作業したい場合は Pro が向いています。
             </p>
             <div className="flex flex-wrap justify-center gap-2 mt-5">
@@ -94,18 +85,9 @@ export default function ProCtaSection({ isLoggedIn, isPro = false, billingEnable
               )}
             />
 
-            <PremiumFeatures />
           </div>
         </div>
       </div>
-
-      <PricingModal
-        open={pricingModalOpen}
-        onClose={() => setPricingModalOpen(false)}
-        source="top_cta"
-        showPurchaseCta={billingEnabled && !isLoggedIn}
-        onPurchaseClick={billingEnabled && !isLoggedIn ? handlePurchaseFromPricingModal : undefined}
-      />
     </>
   );
 }
