@@ -15,8 +15,8 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bg.quicktools.jp';
 const adsenseClientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID;
 
 export const metadata: Metadata = {
-  title: 'イージーカット | 無料AI背景透過・画像編集ツール',
-  description: '複数画像の一括背景透過、HEIC変換、画像トリミングが無料で使える日本語AIツール。iPhone画像対応、高精度AI処理、商用利用OK。背景除去・画像編集・写真加工ならイージーカット',
+  title: 'QuickTools | 無料の画像編集ツール',
+  description: '背景透過、写真の色味調整、画像トリミングがブラウザで使える無料の画像編集ツールです。',
   keywords: '背景透過,背景除去,画像編集,HEIC変換,トリミング,AI,無料,iPhone,写真加工,画像処理,背景削除,透明化',
   metadataBase: new URL(siteUrl),
   verification: {
@@ -75,7 +75,7 @@ export default function RootLayout({
             "name": "QuickTools",
             "url": "https://bg.quicktools.jp",
             "logo": "https://bg.quicktools.jp/icon.svg",
-            "description": "背景透過・HEIC変換・画像トリミングの基本機能を無料で使える画像編集ツール。一部の高精度処理・AI機能はProで提供しています。",
+            "description": "QuickToolsは、背景透過・写真の色味調整・画像トリミングが使える無料のオンラインツールです。",
             "sameAs": [],
             "contactPoint": {
               "@type": "ContactPoint",
@@ -114,7 +114,7 @@ export default function RootLayout({
                   </span>
                 </div>
                 <p className="text-gray-300 leading-relaxed max-w-md">
-                  背景透過・HEIC変換・画像トリミングの基本機能を無料で使える画像編集ツール。一部の高精度処理・AI機能はProで提供しています。
+                  QuickToolsは、背景透過・写真の色味調整・画像トリミングが使える無料のオンラインツールです。
                 </p>
               </div>
 
@@ -162,7 +162,7 @@ export default function RootLayout({
               <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
                 <div className="flex flex-col md:flex-row items-center md:space-x-4 space-y-2 md:space-y-0">
                   <p className="text-sm text-gray-400">
-                    無料AI画像編集ツール | 背景透過・HEIC変換・画像トリミング
+                    無料の背景透過・色味調整・画像トリミング
                   </p>
                   <a
                     href="https://x.com/QuickToolsJP"

@@ -13,8 +13,8 @@ describe('AutoTransition Simple Tests', () => {
     
     // 基本的な要素が表示されることを確認
     expect(screen.getByText('イージートーン')).toBeInTheDocument();
-    expect(screen.getByText('画像アップロード')).toBeInTheDocument();
-    expect(screen.getByText('仕上がり選択・実行')).toBeInTheDocument();
+    expect(screen.getByText('写真を選ぶ', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByText('仕上がりを選んで処理')).toBeInTheDocument();
     expect(screen.getByText('完了')).toBeInTheDocument();
   });
 
@@ -35,7 +35,7 @@ describe('AutoTransition Simple Tests', () => {
     render(<EasyToneApp />);
     
     // 画像アップロードセクションが表示されることを確認
-    expect(screen.getByText('画像をアップロード')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '写真を選ぶ', level: 2 })).toBeInTheDocument();
   });
 
   test('使い方ガイドが表示される', () => {
@@ -43,15 +43,15 @@ describe('AutoTransition Simple Tests', () => {
     
     // 使い方ガイドが表示されることを確認
     expect(screen.getByText('イージートーンの使い方ガイド')).toBeInTheDocument();
-    expect(screen.getByText('1. 画像をアップロード')).toBeInTheDocument();
-    expect(screen.getByText('2. 仕上がりを選ぶ・実行')).toBeInTheDocument();
+    expect(screen.getByText('1. 写真を選ぶ')).toBeInTheDocument();
+    expect(screen.getByText('2. 仕上がりを選んで処理')).toBeInTheDocument();
   });
 
   test('QuickToolsブランド統合セクションが表示される', () => {
     render(<EasyToneApp />);
     
     // ブランド統合セクションが表示されることを確認
-    expect(screen.getByText('色調整（色調補正）＋背景透過で仕上げ')).toBeInTheDocument();
+    expect(screen.getByText('写真の背景を透明にしたいとき')).toBeInTheDocument();
     expect(screen.getByText('イージーカットを使ってみる')).toBeInTheDocument();
   });
 
@@ -59,9 +59,9 @@ describe('AutoTransition Simple Tests', () => {
     render(<EasyToneApp />);
     
     // 機能バッジが表示されることを確認
-    expect(screen.getByText('完全無料')).toBeInTheDocument();
-    expect(screen.getByText('高速処理')).toBeInTheDocument();
-    expect(screen.getByText('安全・安心')).toBeInTheDocument();
+    expect(screen.getByText('無料')).toBeInTheDocument();
+    expect(screen.getByText('仕上がりを選べる')).toBeInTheDocument();
+    expect(screen.getByText('ブラウザで処理')).toBeInTheDocument();
     expect(screen.getByText('複数画像対応')).toBeInTheDocument();
   });
 });

@@ -131,7 +131,7 @@ export function validateFileFormat(file: File): ProcessingError | null {
       message: 'ファイル形式を判定できません。',
       context,
       recoverable: false,
-      suggestedAction: 'サポートされている形式（JPG、PNG、HEIC）のファイルを選択してください。'
+      suggestedAction: 'JPGやPNGなど、お使いのブラウザで開ける画像を選んでください。'
     };
   }
 

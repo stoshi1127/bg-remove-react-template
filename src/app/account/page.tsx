@@ -70,7 +70,7 @@ export default async function AccountPage() {
               </div>
               {user.proValidUntil && (
                 <div className="text-xs text-gray-500 mt-1">
-                  Pro有効期限（暫定）: {formatJstDate(user.proValidUntil)}
+                  Proの利用期限　{formatJstDate(user.proValidUntil)}
                 </div>
               )}
             </div>
@@ -84,7 +84,7 @@ export default async function AccountPage() {
           {showPaymentWarning && (
             <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-4">
               お支払いに問題がある可能性があります（ステータス: {subscription.status}）。
-              current period end まではProを維持しますが、早めに「Proを管理する」からお支払い方法をご確認ください。
+              現在のお支払い期間が終わるまでProを利用できます。「Proを管理する」からお支払い方法をご確認ください。
             </div>
           )}
 

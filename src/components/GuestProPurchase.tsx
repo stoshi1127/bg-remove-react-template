@@ -163,8 +163,9 @@ export default function GuestProPurchase({
               <div className="flex flex-col items-center gap-1 mb-4">
                 <h2 className="text-lg font-bold text-gray-900">Proを購入する</h2>
                 <p className="text-3xl font-semibold text-amber-700 my-1">月額780円</p>
+                <p className="text-sm text-slate-600">税込・毎月自動更新</p>
                 <p className="text-sm text-gray-600 text-center">
-                  広告なしで、高精度の背景透過や大きな画像の処理ができます。Google認証またはメールアドレスで購入に進めます。
+                  広告なしで、大きな写真の処理、手持ち画像での背景合成、高精度の背景透過を利用できます。
                 </p>
               </div>
 
@@ -192,7 +193,7 @@ export default function GuestProPurchase({
                     <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                   </svg>
-                  Googleで認証して購入に進む
+                  Googleで購入手続きへ
                 </button>
 
                 <div className="relative py-1">
@@ -200,7 +201,7 @@ export default function GuestProPurchase({
                     <div className="w-full border-t border-gray-200"></div>
                   </div>
                   <div className="relative flex justify-center text-sm">
-                    <span className="px-3 bg-white text-gray-500">またはメールアドレスで購入</span>
+                    <span className="px-3 bg-white text-gray-500">またはメールアドレスを入力</span>
                   </div>
                 </div>
 
@@ -228,11 +229,11 @@ export default function GuestProPurchase({
                   disabled={loading}
                   className="w-full inline-flex items-center justify-center px-5 py-3 rounded-xl font-semibold text-white bg-pro-orange hover:bg-orange-600 transition-colors disabled:opacity-60"
                 >
-                  {loading ? '準備中…' : '購入手続きへ進む'}
+                  {loading ? '購入画面を開いています…' : 'メールアドレスで購入手続きへ'}
                 </button>
 
                 <p className="text-xs text-gray-500 leading-relaxed">
-                  すでにProの方は、上部メニューの「ログイン」からアカウントにアクセスしてください。
+                  Proを購入済みの方は、上部メニューの「ログイン」へお進みください。
                 </p>
               </div>
             </div>

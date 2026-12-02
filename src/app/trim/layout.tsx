@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 
 const siteName = 'イージートリミング';
-const description = '画像をブラウザで無料トリミングできるオンラインツールです。SNSアイコンやヘッダー、メルカリ・Instagram用の比率プリセットに対応し、HEIC/HEIF画像も自動変換できます。';
+const description = '写真の必要な部分をブラウザで無料トリミングし、PNGで保存できます。正方形などの比率を選べて、iPhoneのHEIC写真も自動で変換します。';
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bg.quicktools.jp';
   const pageUrl = `${siteUrl}/trim`;
-  const title = `無料で画像をトリミングできるオンラインツール | ${siteName}`;
+  const title = `無料の画像トリミング・HEIC対応｜${siteName}`;
 
   return {
     title,
@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: 'QuickTools',
       locale: 'ja_JP',
       images: [
-        { url: '/ogp-main.jpg', width: 1200, height: 630, alt: `${siteName}の紹介画像` },
+        { url: '/ogp-main.jpg', width: 1200, height: 630, alt: 'マグカップを使ったQuickToolsの背景透過イメージ' },
       ],
       type: 'website',
     },
@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: 'summary_large_image',
       title,
       description,
-      images: ['/ogp-main.jpg'],
+      images: [{ url: '/ogp-main.jpg', alt: 'マグカップを使ったQuickToolsの背景透過イメージ' }],
     },
   };
 }

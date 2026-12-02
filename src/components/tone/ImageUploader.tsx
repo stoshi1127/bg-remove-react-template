@@ -155,7 +155,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onImagesUploaded }) => {
                 <svg className="w-4 h-4 mr-1 text-green-500" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                 </svg>
-                JPG, PNG, HEIC対応
+                JPG・PNGなど
               </span>
               <span className="flex items-center">
                 <svg className="w-4 h-4 mr-1 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
@@ -164,7 +164,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onImagesUploaded }) => {
                 複数ファイル選択可能
               </span>
             </div>
-            <p className="text-center">最大ファイルサイズ: 10MB</p>
+            <p className="text-center">1枚約10MBまで。HEICはブラウザによって読み込めない場合があります。</p>
           </div>
         </div>
       </div>

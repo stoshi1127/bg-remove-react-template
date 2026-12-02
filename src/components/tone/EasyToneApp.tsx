@@ -118,7 +118,7 @@ const EasyToneApp: React.FC = () => {
               イージートーン
             </h1>
             <p className="text-responsive-md text-gray-600 mb-6 leading-relaxed max-w-2xl mx-auto">
-              2ステップでかんたんに写真の色味を整えます。複数の写真を一括処理できる無料のオンライン画像編集ツール。商品写真、SNS投稿、ブログ記事に最適。色調整（色調補正）に対応。
+              写真を選び、好みの仕上がりを選ぶ2ステップ。複数の写真の明るさや色味を、ブラウザで無料でまとめて調整できます。
             </p>
           </div>
 
@@ -130,19 +130,19 @@ const EasyToneApp: React.FC = () => {
                   <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"></path>
                   </svg>
-                  完全無料
+                  無料
                 </span>
                 <span className="inline-flex items-center px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
                   <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd"></path>
                   </svg>
-                  高速処理
+                  仕上がりを選べる
                 </span>
                 <span className="inline-flex items-center px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm font-medium">
                   <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd"></path>
                   </svg>
-                  安全・安心
+                  ブラウザで処理
                 </span>
                 <span className="inline-flex items-center px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-sm font-medium">
                   <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
@@ -167,7 +167,7 @@ const EasyToneApp: React.FC = () => {
                   <div className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-sm">
                     1
                   </div>
-                  <span className="ml-2 text-sm font-medium text-gray-900">画像アップロード</span>
+                  <span className="ml-2 text-sm font-medium text-gray-900">写真を選ぶ</span>
                 </div>
                 <div className={`w-12 h-0.5 transition-colors duration-500 ${images.length > 0 ? 'bg-blue-600' : 'bg-gray-300'}`}></div>
                 <div className="flex items-center">
@@ -187,7 +187,7 @@ const EasyToneApp: React.FC = () => {
                         ? 'text-gray-900' 
                         : 'text-gray-500'
                   }`}>
-                    {isProcessing ? '処理中...' : isTransitioning ? '完了中...' : '仕上がり選択・実行'}
+                    {isProcessing ? '処理中...' : isTransitioning ? '完了中...' : '仕上がりを選んで処理'}
                   </span>
                 </div>
                 <div className={`w-12 h-0.5 transition-all duration-700 ${
@@ -242,7 +242,7 @@ const EasyToneApp: React.FC = () => {
                     <div className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold mr-3">
                       1
                     </div>
-                    <h2 className="text-2xl font-bold text-gray-900">画像をアップロード</h2>
+                    <h2 className="text-2xl font-bold text-gray-900">写真を選ぶ</h2>
                   </div>
                   <ImageUploader onImagesUploaded={handleImagesUploaded} />
                 </div>
@@ -258,7 +258,7 @@ const EasyToneApp: React.FC = () => {
                       <div className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold mr-3">
                         2
                       </div>
-                      <h2 className="text-2xl font-bold text-gray-900">仕上がりを選ぶ・実行</h2>
+                      <h2 className="text-2xl font-bold text-gray-900">仕上がりを選んで処理</h2>
                     </div>
                     <PresetSelector
                       previewImages={images}
@@ -321,7 +321,7 @@ const EasyToneApp: React.FC = () => {
             <div className="text-center mb-16">
               <h2 className="text-3xl font-bold text-gray-900 mb-4">イージートーンの使い方ガイド</h2>
               <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-                たった2ステップで写真の色味を整える基本的な手順を分かりやすく説明します（色調整・色調補正）。
+                写真を選んで色味を整え、処理が終わったら保存できます。
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -331,12 +331,12 @@ const EasyToneApp: React.FC = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                   </svg>
                 </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2 text-center">1. 画像をアップロード</h3>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2 text-center">1. 写真を選ぶ</h3>
                 <p className="text-gray-600 text-center">
-                  色味を整えたい画像をアップロードエリアにドラッグ＆ドロップするか、クリックしてファイルを選択します。複数画像も同時に選択可能です。
+                  色味を整えたい写真を選びます。複数枚をまとめて選べます。
                 </p>
                 <div className="text-center mt-4">
-                  <span className="text-blue-600 font-medium text-sm">対応形式: JPG, PNG, HEIC など</span>
+                  <span className="text-blue-600 font-medium text-sm">JPG・PNGなど。HEICはブラウザによって読み込めない場合があります。</span>
                 </div>
               </div>
               
@@ -346,12 +346,12 @@ const EasyToneApp: React.FC = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 4V2a1 1 0 011-1h8a1 1 0 011 1v2m-9 0h10m-10 0a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V6a2 2 0 00-2-2"></path>
                   </svg>
                 </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2 text-center">2. 仕上がりを選ぶ・実行</h3>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2 text-center">2. 仕上がりを選んで処理</h3>
                 <p className="text-gray-600 text-center">
-                  おすすめから好みの仕上がりを選び、「処理を開始」ボタンで一括処理。リアルタイムプレビューで仕上がりを確認できます。
+                  仕上がりを確認しながら好みの色味を選び、「処理を開始」を押します。
                 </p>
                 <div className="text-center mt-4">
-                  <span className="text-green-600 font-medium text-sm">6種類のプリセット・ワンクリック処理</span>
+                  <span className="text-green-600 font-medium text-sm">処理が終わった写真は結果画面から保存できます。</span>
                 </div>
               </div>
             </div>
@@ -362,10 +362,9 @@ const EasyToneApp: React.FC = () => {
         <section className="py-16 px-4">
           <div className="container mx-auto max-w-3xl text-center">
             <div className="bg-blue-50 border border-blue-100 p-8 rounded-2xl">
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">色調整（色調補正）＋背景透過で仕上げ</h3>
+              <h3 className="text-2xl font-bold text-gray-900 mb-4">写真の背景を透明にしたいとき</h3>
               <p className="text-gray-700 mb-6">
-                画像の色調整（色調補正）だけでなく、背景透過も簡単に行えます。<br />
-                SNSやECサイトに最適な画像に仕上げましょう。
+                背景透過には、別ツールの「イージーカット」をご利用ください。
               </p>
               <Link href="/">
                 <button className="inline-flex items-center px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors duration-200">

@@ -113,8 +113,8 @@ const TrimPage = () => {
               イージートリミング
             </h1>
             <p className="text-responsive-md text-gray-600 mb-8 leading-relaxed max-w-2xl mx-auto">
-              画像をかんたん・高精度にトリミングできる無料オンラインツールです。<br />
-              <span className="font-semibold text-purple-600">SNSアイコンやヘッダー、メルカリ・Instagram用</span>など多彩な比率プリセットに対応。
+              画像の必要な部分を切り取り、PNGで保存できる無料ツールです。<br />
+              <span className="font-semibold text-purple-600">SNSアイコンやヘッダー、メルカリ・Instagram用</span>に合う比率を選べます。
             </p>
           </div>
           
@@ -129,10 +129,10 @@ const TrimPage = () => {
                   </svg>
                 </div>
                 <h2 className="text-2xl font-bold text-gray-900">
-                  今すぐ無料でトリミング！
+                  画像を選んでトリミング
                 </h2>
               </div>
-              <p className="text-gray-700 mb-4">iPhoneのHEIC画像も自動変換・多彩な比率プリセット・カスタム比率対応</p>
+              <p className="text-gray-700 mb-4">iPhoneのHEIC写真も自動で変換できます。正方形などの比率を選んだり、自分で比率を決めたりできます。</p>
               <div className="flex flex-wrap justify-center gap-3">
                 <span className="inline-flex items-center px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium">
                   <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
@@ -150,7 +150,7 @@ const TrimPage = () => {
                   <svg className="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd"></path>
                   </svg>
-                  高精度
+                  PNGで保存
                 </span>
               </div>
             </div>
@@ -187,7 +187,7 @@ const TrimPage = () => {
                 }}
                 accept="image/*"
                 label="クリックまたはドラッグ＆ドロップで画像を選択"
-                description="画像ファイル (JPG, PNG, HEIC等) を1枚選択できます"
+                description="JPG・PNG・HEICなどの画像を1枚選べます。"
                 shadow="shadow-2xl"
                 previewImage={imageSrc}
               />
@@ -316,7 +316,7 @@ const TrimPage = () => {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <GuideCard
-              title="1. 画像をアップロード"
+              title="1. 写真を選ぶ"
               icon={
                 <div className="bg-purple-600 p-3 rounded-xl">
                   <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -326,7 +326,7 @@ const TrimPage = () => {
               }
               footer={<span className="text-purple-600 font-medium">対応形式: JPG, PNG, HEIC/HEIF など</span>}
             >
-              トリミングしたい画像をアップロードエリアにドラッグ＆ドロップするか、クリックしてファイルを選択します。
+              トリミングしたい写真を選びます。パソコンでは写真を枠にドラッグして選ぶこともできます。
             </GuideCard>
             <GuideCard
               title="2. トリミング範囲を調整"
@@ -338,7 +338,7 @@ const TrimPage = () => {
                   </svg>
                 </div>
               }
-              footer={<span className="text-green-600 font-medium">比率プリセットやカスタム比率も選択可能</span>}
+              footer={<span className="text-green-600 font-medium">正方形などの比率を選ぶか、自分で比率を決められます</span>}
             >
               画像が表示されたら、トリミングしたい範囲をドラッグして調整します。SNSアイコンやヘッダー用など、用途に合わせて比率プリセットも選べます。
             </GuideCard>
@@ -391,9 +391,9 @@ const TrimPage = () => {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-lg font-semibold text-gray-900 mb-2">比率プリセット・カスタム比率</h4>
+                  <h4 className="text-lg font-semibold text-gray-900 mb-2">決まった比率から選ぶ・自分で決める</h4>
                   <p className="text-gray-600">
-                    SNSアイコンやXヘッダー、Instagram投稿など用途に合わせた比率プリセットや、自由なカスタム比率でトリミングできます。
+                    SNSアイコンやXヘッダー、Instagram投稿など用途に合った比率を選んでトリミングできます。
                   </p>
                 </div>
               </div>
@@ -408,8 +408,7 @@ const TrimPage = () => {
           <div className="bg-blue-50 border border-blue-100 p-8 rounded-2xl">
             <h3 className="text-2xl font-bold text-gray-900 mb-4">画像の背景透過もできます</h3>
             <p className="text-gray-700 mb-6">
-              トリミング後に背景透過をしたい場合は、イージーカットをご利用ください。<br />
-              AIが自動で高精度に背景を除去します。
+              写真の背景を透明にする場合は、無料の背景透過ツール「イージーカット」をご利用ください。
             </p>
             <Link href="/">
               <button className="inline-flex items-center px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors duration-200">

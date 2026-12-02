@@ -20,7 +20,7 @@ export default function ToneLayout({ children }: ToneLayoutProps) {
             "@type": "WebApplication",
             "name": "イージートーン",
             "alternateName": "イージートーン - かんたん色調整（色調補正）",
-            "description": "3ステップで写真の色味を整えます。複数の写真を一括処理できる無料のオンライン画像編集ツール。色調整（色調補正）に対応。",
+            "description": "写真を選び、好みの仕上がりを選ぶ2ステップ。複数の写真の明るさや色味をブラウザで無料で一括調整できます。HEIC写真の読み込みはブラウザにより異なります。",
             "url": "https://bg.quicktools.jp/tone",
             "applicationCategory": "MultimediaApplication",
             "operatingSystem": "Web Browser",
@@ -42,19 +42,12 @@ export default function ToneLayout({ children }: ToneLayoutProps) {
             "featureList": [
               "画像の色調整（色調補正）",
               "複数画像一括処理",
-              "プリセットフィルター",
-              "リアルタイムプレビュー",
-              "高品質出力",
-              "レスポンシブデザイン"
+              "仕上がりを選べる",
+              "処理前に仕上がりを確認できる"
             ],
             "softwareHelp": {
               "@type": "CreativeWork",
               "url": "https://bg.quicktools.jp/tone#help"
-            },
-            "aggregateRating": {
-              "@type": "AggregateRating",
-              "ratingValue": "4.8",
-              "ratingCount": "1250"
             }
           }
         `}

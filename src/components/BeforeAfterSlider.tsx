@@ -12,7 +12,6 @@ type BeforeAfterSliderProps = {
   description: string;
   beforeLabel: string;
   afterLabel: string;
-  isPro?: boolean;
   initialPosition?: number;
 };
 
@@ -27,7 +26,6 @@ export default function BeforeAfterSlider({
   description,
   beforeLabel,
   afterLabel,
-  isPro = false,
   initialPosition = 50,
 }: BeforeAfterSliderProps) {
   const [position, setPosition] = useState(() => clamp(initialPosition));
@@ -49,14 +47,8 @@ export default function BeforeAfterSlider({
   return (
     <article className="">
       <div className="mb-4">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">仕上がり例</p>
         <h3 className="flex items-center justify-center gap-2 text-xl font-bold text-slate-900 ">
           <span>{title}</span>
-          {isPro ? (
-            <span className="text-[10px] font-bold bg-gradient-to-r from-amber-500 to-orange-400 px-2 py-0.5 rounded-full text-white shadow-sm">
-              PRO
-            </span>
-          ) : null}
         </h3>
         <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">{description}</p>
       </div>

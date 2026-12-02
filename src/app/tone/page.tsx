@@ -10,8 +10,8 @@ import EasyToneApp from '../../components/tone/EasyToneApp';
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://bg.quicktools.jp';
   const pageUrl = `${siteUrl}/tone`;
-  const title = '無料で写真の色味を調整できるオンラインツール | イージートーン';
-  const description = '写真の色味をブラウザで無料調整できるオンラインツールです。商品写真やSNS画像の明るさ・色味をまとめて補正でき、インストール不要で複数画像の一括処理にも対応しています。';
+  const title = '無料で写真の色味を調整・一括色調補正｜イージートーン';
+  const description = '写真を選び、好みの仕上がりを選ぶ2ステップ。商品写真やSNS画像の明るさや色味を、ブラウザで無料で一括調整できます。HEICの読み込みはブラウザによって異なります。';
 
   return {
     title,
@@ -38,14 +38,14 @@ export async function generateMetadata(): Promise<Metadata> {
       url: pageUrl,
       siteName: 'QuickTools',
       images: [
-        { url: '/ogp-main.jpg', width: 1200, height: 630, alt: 'イージートーンの紹介画像' },
+        { url: '/ogp-main.jpg', width: 1200, height: 630, alt: 'マグカップを使ったQuickToolsの背景透過イメージ' },
       ],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: ['/ogp-main.jpg'],
+      images: [{ url: '/ogp-main.jpg', alt: 'マグカップを使ったQuickToolsの背景透過イメージ' }],
     },
   };
 }

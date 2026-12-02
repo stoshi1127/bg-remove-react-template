@@ -57,7 +57,7 @@ describe('CutoutRefinementEditor', () => {
     const canvas = screen.getByLabelText('切り抜き修正キャンバス');
     expect(screen.queryByRole('region', { name: '広告' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '拡大' }));
+    fireEvent.click(screen.getByRole('button', { name: '表示を拡大' }));
     fireEvent.click(screen.getByRole('button', { name: '元画像' }));
     const onDismiss = jest.fn(() => rerender(<CutoutRefinementEditor {...props} />));
     rerender(<CutoutRefinementEditor {...props} sponsor={{ userPlan: 'free', onDismiss }} />);

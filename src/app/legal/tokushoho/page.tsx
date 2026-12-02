@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 
 import { getSiteUrl } from '@/lib/auth/siteUrl';
@@ -87,7 +88,9 @@ export default function TokushohoPage() {
             </tr>
             <tr className="border-b border-gray-200">
               <th className="bg-gray-50 px-4 py-3 text-left font-semibold">販売価格</th>
-              <td className="px-4 py-3">各プランページに表示された価格（税込）</td>
+              <td className="px-4 py-3">
+                <Link href="/#pro" className="text-blue-600 hover:underline">各プランページ</Link>に表示された価格（税込）
+              </td>
             </tr>
             <tr className="border-b border-gray-200">
               <th className="bg-gray-50 px-4 py-3 text-left font-semibold">商品代金以外の必要料金</th>

@@ -49,7 +49,7 @@ export default async function LoginPage({
 
       <div className="mt-6 bg-white border border-gray-200 rounded-2xl p-6 shadow-soft">
         <p className="text-sm font-medium text-blue-950">
-          まだご利用前の方は、先にProをご購入ください。
+          無料機能はログインせず使えます。Proを購入済みの方はログインしてください。
         </p>
         <div className="mt-4">
           {billingEnabled ? (

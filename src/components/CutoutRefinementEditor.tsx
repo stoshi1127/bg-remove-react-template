@@ -615,9 +615,9 @@ export default function CutoutRefinementEditor({
             <div className="mt-3 lg:mt-0">
               <p className="mb-2 hidden text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">表示</p>
               <div className="grid grid-cols-5 gap-2">
-                <button type="button" onClick={() => changeZoom(zoom - 0.25)} className="min-h-10 rounded-lg border border-slate-200" aria-label="縮小">−</button>
+                <button type="button" onClick={() => changeZoom(zoom - 0.25)} className="min-h-10 rounded-lg border border-slate-200" aria-label="表示を縮小">−</button>
                 <button type="button" onClick={() => changeZoom(1)} className="min-h-10 rounded-lg border border-slate-200 text-xs font-bold" aria-label="全体表示">全体</button>
-                <button type="button" onClick={() => changeZoom(zoom + 0.25)} className="min-h-10 rounded-lg border border-slate-200" aria-label="拡大">＋</button>
+                <button type="button" onClick={() => changeZoom(zoom + 0.25)} className="min-h-10 rounded-lg border border-slate-200" aria-label="表示を拡大">＋</button>
                 <button
                   type="button"
                   onClick={() => { setShowBefore(value => !value); setShowOriginal(false); }}

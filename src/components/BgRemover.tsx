@@ -1099,12 +1099,12 @@ export default function BgRemoverMulti({
 
             if (file.blob.size > MAX_UPLOAD_BYTES) {
               const sizeMb = (file.blob.size / 1024 / 1024).toFixed(1);
-              issues.push(`ファイルサイズが上限を超えています（${sizeMb}MiB）`);
+              issues.push(`ファイルの容量が上限を超えています（約${sizeMb}MB）`);
             }
 
             const meta = await getImageDimensions(file.blob).catch(() => null);
             if (meta && meta.mp > FREE_MAX_MP) {
-              issues.push(`画素数が上限を超えています（${meta.width}×${meta.height}px）`);
+              issues.push(`写真の大きさが上限を超えています（${meta.width}×${meta.height}ピクセル）`);
             }
 
             if (issues.length === 0) return null;
@@ -1985,7 +1985,7 @@ export default function BgRemoverMulti({
             {oversizedPromptItems.length}枚が無料プランの上限を超えています
           </h3>
           <p className="mt-2 text-sm text-gray-600">
-            無料プランは1枚{MAX_UPLOAD_MB}MiB・{FREE_MAX_MP}MPまでです。対象の画像を圧縮して続けられます。
+            写真を軽くして、無料で処理を続けられます。
           </p>
           <details className="mt-3 text-sm text-gray-600">
             <summary className="cursor-pointer underline underline-offset-2">対象の画像を見る</summary>
@@ -2038,7 +2038,7 @@ export default function BgRemoverMulti({
         multiple={true}
         accept="image/*,.heic,.heif"
         label="クリックまたはドラッグ＆ドロップでファイルを選択"
-        description={`JPG・PNG・WebP・HEIC／HEIF / 最大30枚。${isPro ? `Proは1枚${PRO_MAX_UPLOAD_BYTES / 1024 / 1024}MBまで` : `無料は送信時1枚${MAX_UPLOAD_MB}MBまで（超過時は圧縮を選択）`}`}
+        description="iPhoneのHEIC写真にも対応。JPG・PNG・WebP・HEIC／HEIFを一度に最大30枚選べます。"
         shadow="shadow-2xl"
         disabled={busy}
       />
@@ -2112,7 +2112,7 @@ export default function BgRemoverMulti({
                     <p className="text-base sm:text-lg font-black text-slate-900">高精度</p>
                     <span className="bg-pro-orange text-white text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest shadow-sm">プロ</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">より高性能なAIで背景を切り抜きます</p>
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">高精度で背景を切り抜きます</p>
                 </div>
                 {selectedProcessingMode === 'pro_high_precision' && (
                   <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full border-[3px] sm:border-4 border-pro-orange bg-white flex items-center justify-center shadow-sm">
@@ -2242,11 +2242,11 @@ export default function BgRemoverMulti({
               className={`group relative aspect-square rounded-2xl border-2 sm:border-4 flex flex-col items-center justify-center gap-2 p-3 sm:p-4 cursor-pointer overflow-hidden transition-all w-full ${customBgImage && selectedTemplate === customBgImage ? 'border-pro-orange bg-white shadow-sm shadow-orange-100' : 'border-orange-100 bg-pro-orange/5 hover:border-pro-orange/30'}`}
             >
               {customBgImage ? (
-                <img src={customBgImage} alt="アップロード画像" className="absolute inset-0 w-full h-full object-cover" />
+                <img src={customBgImage} alt="手持ちの背景画像" className="absolute inset-0 w-full h-full object-cover" />
               ) : (
                 <>
                   <span className="material-symbols-outlined text-3xl sm:text-4xl text-pro-orange group-hover:-translate-y-1 transition-transform">upload</span>
-                  <p className="text-[10px] sm:text-[11px] leading-none font-black uppercase tracking-tight text-slate-900">アップロード</p>
+                  <p className="text-[10px] sm:text-[11px] leading-none font-black uppercase tracking-tight text-slate-900">手持ちの画像</p>
                 </>
               )}
               {!isPro && (

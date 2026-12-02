@@ -35,6 +35,11 @@ export default function TermsPage() {
         <li>課金日、請求日、支払い方法の変更・解約は、Stripeカスタマーポータルまたは当方指定の方法で行います。</li>
       </ul>
 
+      <p className="mt-3">
+        <Link href="/#pro" className="text-blue-600 hover:underline">料金・プランを確認する</Link>
+      </p>
+      <p className="mt-2">プランの管理画面は、アカウントの「Proを管理する」から開けます。</p>
+
       <h2 className="text-2xl font-semibold mt-8 mb-3">第4条（禁止事項）</h2>
       <ul className="list-disc list-inside ml-4 space-y-1">
         <li>法令または公序良俗に違反する行為</li>

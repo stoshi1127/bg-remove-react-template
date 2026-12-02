@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { MAX_UPLOAD_MB, FREE_MAX_MP, PRO_MAX_UPLOAD_BYTES, PRO_MAX_MP } from '@/lib/image/clientLimits';
+import { MAX_UPLOAD_MB, FREE_MAX_MP, PRO_MAX_UPLOAD_BYTES, PRO_MAX_MP, PRO_MAX_SIDE } from '@/lib/image/clientLimits';
 import { trackAnalyticsEvent } from '@/lib/analytics/events';
 
 type PricingTableVariant = 'compact' | 'full';
@@ -16,10 +16,11 @@ type PricingTableProps = {
 
 // 比較する機能リスト。Stitchのデザインに合わせて表示する
 const FEATURES = [
-  { label: '広告表示', free: 'あり', pro: 'なし' },
-  { label: '透過精度', free: '標準', pro: '高精度モデル使用可能' },
-  { label: '送信する画像', free: `${MAX_UPLOAD_MB}MB / ${FREE_MAX_MP}MPまで（超過時は圧縮）`, pro: `${PRO_MAX_UPLOAD_BYTES / 1024 / 1024}MB / ${PRO_MAX_MP}MPまで` },
-  { label: '背景合成', free: 'テンプレート・単色', pro: 'テンプレート・単色・任意画像' },
+  { label: '広告', free: '表示する場合あり', pro: 'なし' },
+  { label: '切り抜きの精度', free: '標準', pro: '標準・高精度' },
+  { label: '送信する画像', free: `1枚約${MAX_UPLOAD_MB}MB・${(FREE_MAX_MP * 100).toLocaleString('ja-JP')}万画素まで。超える場合は圧縮できます。`, pro: `1枚約${PRO_MAX_UPLOAD_BYTES / 1024 / 1024}MB・${(PRO_MAX_MP * 100).toLocaleString('ja-JP')}万画素まで。縦・横ともに${PRO_MAX_SIDE.toLocaleString('ja-JP')}ピクセル以内。` },
+  { label: '背景の変更', free: '単色・テンプレート', pro: '単色・テンプレート・手持ちの画像' },
+  { label: '切り抜き後の修正', free: 'ブラシで修正できる', pro: 'ブラシで修正できる' },
 ];
 
 export default function PricingTable({
@@ -63,27 +64,24 @@ export default function PricingTable({
   const features = variant === 'compact' ? FEATURES.slice(0, 4) : FEATURES;
 
   return (
-    <div ref={tableRef} className={`grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch ${className}`} role="region" aria-label="FreeとProの比較">
+    <div ref={tableRef} className={`grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch ${className}`} role="region" aria-label="無料プランとProプランの比較">
       {/* Free Plan Card */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 md:p-8 flex flex-col h-full">
         <div className="mb-6 md:mb-8">
           <h2 className="text-xl font-bold mb-2">無料プラン</h2>
-          <p className="text-slate-500 text-sm">まずは登録不要で基本機能から試したい方へ</p>
+          <p className="text-slate-500 text-sm">登録不要で背景透過・切り抜き修正・ZIP保存</p>
           <div className="mt-4 md:mt-6">
-            <span className="text-3xl md:text-4xl font-bold text-gray-900">¥0</span>
-            <span className="text-slate-500">/月</span>
+            <span className="text-3xl md:text-4xl font-bold text-gray-900">無料</span>
           </div>
         </div>
         <div className="flex-grow space-y-3 md:space-y-4 mb-6 md:mb-8">
           {features.map((feature) => (
-            <div key={`free-${feature.label}`} className="flex items-center justify-between py-2 border-b border-slate-100">
+            <div key={`free-${feature.label}`} className="grid grid-cols-[auto_1fr] items-start gap-3 py-2 border-b border-slate-100">
               <span className="text-slate-600 flex items-center gap-2 text-sm md:text-base">
-                <span className={`material-symbols-outlined text-sm sm:text-base ${feature.free === '利用不可' || feature.free === '-' ? 'text-red-500' : 'text-slate-400'}`}>
-                  {feature.free === '利用不可' || feature.free === '-' ? 'close' : 'check'}
-                </span>
+                <span aria-hidden="true" className="material-symbols-outlined text-sm text-slate-400 sm:text-base">check</span>
                 {feature.label}
               </span>
-              <span className={feature.free === '利用不可' || feature.free === '-' ? 'text-slate-400 text-sm md:text-base' : 'font-medium text-slate-800 text-sm md:text-base'}>{feature.free}</span>
+              <span className="min-w-0 text-right text-sm font-medium text-slate-800 md:text-base">{feature.free}</span>
             </div>
           ))}
         </div>
@@ -100,28 +98,24 @@ export default function PricingTable({
 
       {/* Pro Plan Card (Highlighted) */}
       <div className="relative bg-white rounded-xl shadow-xl border-2 border-pro-orange p-6 md:p-8 flex flex-col h-full transform md:scale-[1.02] transition-transform">
-        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-pro-orange text-white text-[10px] md:text-xs font-bold px-3 md:px-4 py-1 rounded-full uppercase tracking-wider shadow-sm z-10 whitespace-nowrap">
-          おすすめ
-        </div>
         <div className="mb-6 md:mb-8">
           <h2 className="text-xl font-bold mb-2 flex items-center gap-2 text-gray-900 justify-center">
             Proプラン
             <span className="material-symbols-outlined text-pro-orange" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
           </h2>
-          <p className="text-slate-500 text-sm">全ての機能で最高のクリエイティブを</p>
           <div className="mt-4 md:mt-6">
-            <span className="text-3xl md:text-4xl font-bold text-pro-orange">¥780</span>
-            <span className="text-slate-500">/月</span>
+            <span className="text-3xl md:text-4xl font-bold text-pro-orange">月額780円</span>
+            <p className="text-sm text-slate-600">税込・毎月自動更新</p>
           </div>
         </div>
         <div className="flex-grow space-y-3 md:space-y-4 mb-6 md:mb-8">
           {features.map((feature) => (
-            <div key={`pro-${feature.label}`} className="flex items-center justify-between py-2 border-b border-orange-50">
+            <div key={`pro-${feature.label}`} className="grid grid-cols-[auto_1fr] items-start gap-3 py-2 border-b border-orange-50">
               <span className="text-slate-600 flex items-center gap-2 font-medium text-sm md:text-base">
                 <span className="material-symbols-outlined text-sm sm:text-base text-pro-orange" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
                 {feature.label}
               </span>
-              <div className="flex flex-col items-end">
+              <div className="text-right">
                 <span className="font-bold text-gray-800 text-sm md:text-base">{feature.pro}</span>
               </div>
             </div>

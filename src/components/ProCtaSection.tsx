@@ -5,8 +5,6 @@ import Link from 'next/link';
 import GuestProPurchase from './GuestProPurchase';
 import PricingTable from './PricingTable';
 
-const proHighlights = ['EC商品画像', '大量処理', '高精度透過', '広告なし'];
-
 type ProCtaSectionProps = {
   isLoggedIn: boolean;
   isPro?: boolean;
@@ -20,26 +18,12 @@ export default function ProCtaSection({ isLoggedIn, isPro = false, billingEnable
       <div id="pro" className="mb-12 scroll-mt-28">
         <div className="bg-gradient-to-br from-white via-amber-50/30 to-orange-50/50 rounded-2xl border border-amber-100 shadow-sm p-6 md:p-8 lg:p-10 max-w-5xl mx-auto">
           <div className="text-center mb-10 md:mb-12">
-            <p className="text-xs md:text-sm font-semibold tracking-[0.2em] text-amber-700 uppercase mb-3">
-              無料で足りない場面を補う業務向けプラン
-            </p>
             <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-4 tracking-tight">
-              EC商品画像や大量処理に向くProプラン
+              より快適に作業したい方へ
             </h2>
             <p className="text-gray-600 max-w-3xl mx-auto text-sm md:text-base leading-relaxed">
-              無料でも背景透過と一括保存はすぐ使えます。毎日の業務で大量処理したい、輪郭を高精度に切り抜きたい、
-              広告なしで作業したい場合は Pro が向いています。
+              Proでは、広告なしの作業、大きな写真の処理、手持ち画像での背景合成、高精度の背景透過を利用できます。
             </p>
-            <div className="flex flex-wrap justify-center gap-2 mt-5">
-              {proHighlights.map((highlight) => (
-                <span
-                  key={highlight}
-                  className="inline-flex items-center rounded-full border border-amber-200 bg-white/80 px-3 py-1 text-xs md:text-sm font-semibold text-amber-800"
-                >
-                  {highlight}
-                </span>
-              ))}
-            </div>
           </div>
 
           <div className="w-full">
@@ -65,8 +49,7 @@ export default function ProCtaSection({ isLoggedIn, isPro = false, billingEnable
                         }
                       />
                       <p className="text-center text-xs text-slate-500">
-                        メールアドレスまたは<br />
-                        Googleアカウントですぐに登録できます
+                        Googleアカウントまたはメールアドレスで購入手続きに進めます。
                       </p>
                     </>
                   ) : (
@@ -74,7 +57,7 @@ export default function ProCtaSection({ isLoggedIn, isPro = false, billingEnable
                       href="/account"
                       className="w-full text-center py-3 md:py-4 bg-gray-900 text-white rounded-xl font-bold hover:bg-gray-800 transition-all shadow-sm text-sm md:text-base"
                     >
-                      プランを管理する
+                      アカウントでプランを管理する
                     </Link>
                   )}
                 </div>
